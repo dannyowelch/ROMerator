@@ -185,7 +185,7 @@
                                       GridLinesVisibility="Horizontal"
                                       MinHeight="120"
                                       MaxHeight="220"
-                                      Margin="0,0,0,20"
+                                      Margin="0,0,0,12"
                                       IsEnabled="{Binding CanManageScanLocations}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Path"
@@ -215,6 +215,31 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+
+                            <TextBlock Text="Discovery Scan"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button Content="Scan Now"
+                                        Style="{StaticResource ActionButton}"
+                                        Command="{Binding ScanPlatformCommand}" />
+                                <Button Content="Cancel"
+                                        Style="{StaticResource ActionButton}"
+                                        Margin="0"
+                                        Command="{Binding CancelScanCommand}" />
+                            </StackPanel>
+                            <ProgressBar Height="8"
+                                         Margin="0,0,0,8"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding ScanProgressValue}"
+                                         IsIndeterminate="{Binding IsScanIndeterminate}" />
+                            <TextBlock Text="{Binding ScanStatusText}"
+                                       Foreground="#6C7086"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,20" />
 
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Save"

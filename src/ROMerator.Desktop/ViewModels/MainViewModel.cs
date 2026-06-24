@@ -3,6 +3,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Enums;
@@ -14,17 +15,21 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly PlatformService _platformService;
     private readonly ScanLocationService _scanLocationService;
+    private readonly IScanService _scanService;
     private readonly IFolderPicker _folderPicker;
     private bool _suppressSlugUpdate;
     private bool _suppressScanLocationUpdate;
+    private CancellationTokenSource? _scanCancellation;
 
     public MainViewModel(
         PlatformService platformService,
         ScanLocationService scanLocationService,
+        IScanService scanService,
         IFolderPicker folderPicker)
     {
         _platformService = platformService;
         _scanLocationService = scanLocationService;
+        _scanService = scanService;
         _folderPicker = folderPicker;
     }
 
@@ -68,7 +73,21 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _editorArchivePath = string.Empty;
 
-    public bool CanManageScanLocations => IsEditing && EditorId != 0;
+    [ObservableProperty]
+    private bool _isScanning;
+
+    [ObservableProperty]
+    private bool _isScanIndeterminate = true;
+
+    [ObservableProperty]
+    private double _scanProgressValue;
+
+    [ObservableProperty]
+    private string _scanStatusText = string.Empty;
+
+    public bool CanManageScanLocations => IsEditing && EditorId != 0 && !IsScanning;
+
+    public bool CanScanPlatform => IsEditing && EditorId != 0 && !IsScanning && ScanLocations.Count > 0;
 
     public void SetDatabasePath(string path)
     {
@@ -119,7 +138,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnIsEditingChanged(bool value)
     {
-        OnPropertyChanged(nameof(CanManageScanLocations));
+        NotifyScanCommandStates();
         SavePlatformCommand.NotifyCanExecuteChanged();
         DeletePlatformCommand.NotifyCanExecuteChanged();
         BrowseCuratedPathCommand.NotifyCanExecuteChanged();
@@ -130,9 +149,14 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnEditorIdChanged(long value)
     {
-        OnPropertyChanged(nameof(CanManageScanLocations));
+        NotifyScanCommandStates();
         AddScanLocationCommand.NotifyCanExecuteChanged();
         RemoveScanLocationCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsScanningChanged(bool value)
+    {
+        NotifyScanCommandStates();
     }
 
     [RelayCommand]
@@ -180,7 +204,7 @@ public partial class MainViewModel : ObservableObject
 
             RefreshPlatformList(selectId: EditorId);
             IsEditing = true;
-            OnPropertyChanged(nameof(CanManageScanLocations));
+            NotifyScanCommandStates();
             AddScanLocationCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
@@ -243,6 +267,7 @@ public partial class MainViewModel : ObservableObject
         {
             var created = _scanLocationService.AddScanLocation(EditorId, selected);
             ScanLocations.Add(CreateScanLocationViewModel(created));
+            NotifyScanCommandStates();
             StatusMessage = $"Added scan folder for '{EditorName}'";
         }
         catch (Exception ex)
@@ -276,6 +301,7 @@ public partial class MainViewModel : ObservableObject
             _scanLocationService.DeleteScanLocation(SelectedScanLocation.Id);
             ScanLocations.Remove(SelectedScanLocation);
             SelectedScanLocation = null;
+            NotifyScanCommandStates();
             StatusMessage = $"Removed scan folder from '{EditorName}'";
         }
         catch (Exception ex)
@@ -286,6 +312,81 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanRemoveScanLocation() => CanManageScanLocations && SelectedScanLocation is not null;
+
+    [RelayCommand(CanExecute = nameof(CanScanPlatform))]
+    private async Task ScanPlatformAsync()
+    {
+        _scanCancellation = new CancellationTokenSource();
+        IsScanning = true;
+        IsScanIndeterminate = true;
+        ScanProgressValue = 0;
+        ScanStatusText = "Starting scan...";
+
+        try
+        {
+            var progress = new Progress<ScanProgress>(UpdateScanProgress);
+            var result = await _scanService.ScanPlatformAsync(EditorId, progress, _scanCancellation.Token);
+
+            StatusMessage =
+                $"Scan complete for '{EditorName}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
+                $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
+                $"{result.FilesMarkedMissing} missing, {result.Errors} errors";
+            ScanStatusText = StatusMessage;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = $"Scan cancelled for '{EditorName}'";
+            ScanStatusText = StatusMessage;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            ScanStatusText = ex.Message;
+            MessageBox.Show(ex.Message, "Scan Platform", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            IsScanning = false;
+            IsScanIndeterminate = true;
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsScanning))]
+    private void CancelScan()
+    {
+        _scanCancellation?.Cancel();
+        ScanStatusText = "Cancelling scan...";
+    }
+
+    private void UpdateScanProgress(ScanProgress progress)
+    {
+        ScanStatusText = progress.Phase switch
+        {
+            ScanPhase.Starting => "Starting scan...",
+            ScanPhase.ScanningLocation => $"Scanning {progress.ScanLocationPath}",
+            ScanPhase.Hashing => progress.CurrentPath ?? "Hashing files...",
+            ScanPhase.Completed => "Finalizing scan...",
+            _ => "Scanning..."
+        };
+
+        if (progress.FilesProcessed > 0)
+        {
+            IsScanIndeterminate = false;
+            ScanProgressValue = progress.FilesProcessed;
+        }
+    }
+
+    private void NotifyScanCommandStates()
+    {
+        OnPropertyChanged(nameof(CanManageScanLocations));
+        OnPropertyChanged(nameof(CanScanPlatform));
+        ScanPlatformCommand.NotifyCanExecuteChanged();
+        CancelScanCommand.NotifyCanExecuteChanged();
+        AddScanLocationCommand.NotifyCanExecuteChanged();
+        RemoveScanLocationCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnSelectedScanLocationChanged(ScanLocationViewModel? value)
     {

@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Repositories;
@@ -21,12 +22,18 @@ public partial class MainWindow : Window
         var connectionFactory = new SqliteConnectionFactory(databasePath);
         var platformRepository = new PlatformRepository(connectionFactory);
         var scanLocationRepository = new ScanLocationRepository(connectionFactory);
+        var gameFileRepository = new GameFileRepository(connectionFactory);
         var platformSeeder = new PlatformSeeder(platformRepository);
         var platformService = new PlatformService(platformRepository, platformSeeder);
         var scanLocationService = new ScanLocationService(scanLocationRepository);
+        var scanService = new ScanService(platformService, scanLocationService, gameFileRepository);
         platformService.EnsureDefaultPlatformsSeeded();
 
-        var viewModel = new MainViewModel(platformService, scanLocationService, new WindowsFolderPicker());
+        var viewModel = new MainViewModel(
+            platformService,
+            scanLocationService,
+            scanService,
+            new WindowsFolderPicker());
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadPlatforms();
 

@@ -16,6 +16,13 @@ public static class FileHasher
             bufferSize: 1024 * 1024,
             useAsync: true);
 
+        return await ComputeSha1HexAsync(stream, cancellationToken);
+    }
+
+    public static async Task<string> ComputeSha1HexAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+    {
         var hashBytes = await SHA1.HashDataAsync(stream, cancellationToken);
         return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
