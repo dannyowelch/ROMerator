@@ -3,7 +3,9 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
+using ROMerator.Data.Enums;
 using ROMerator.Desktop.Services;
 
 namespace ROMerator.Desktop.ViewModels;
@@ -11,16 +13,30 @@ namespace ROMerator.Desktop.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly PlatformService _platformService;
+    private readonly ScanLocationService _scanLocationService;
     private readonly IFolderPicker _folderPicker;
     private bool _suppressSlugUpdate;
+    private bool _suppressScanLocationUpdate;
 
-    public MainViewModel(PlatformService platformService, IFolderPicker folderPicker)
+    public MainViewModel(
+        PlatformService platformService,
+        ScanLocationService scanLocationService,
+        IFolderPicker folderPicker)
     {
         _platformService = platformService;
+        _scanLocationService = scanLocationService;
         _folderPicker = folderPicker;
     }
 
     public ObservableCollection<PlatformListItemViewModel> Platforms { get; } = [];
+
+    public ObservableCollection<ScanLocationViewModel> ScanLocations { get; } = [];
+
+    public IReadOnlyList<ScanLocationTierHint> TierHintOptions { get; } =
+    [
+        ScanLocationTierHint.Neutral,
+        ScanLocationTierHint.CuratedSource
+    ];
 
     [ObservableProperty]
     private string _statusMessage = "Ready";
@@ -30,6 +46,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private PlatformListItemViewModel? _selectedPlatform;
+
+    [ObservableProperty]
+    private ScanLocationViewModel? _selectedScanLocation;
 
     [ObservableProperty]
     private bool _isEditing;
@@ -48,6 +67,8 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _editorArchivePath = string.Empty;
+
+    public bool CanManageScanLocations => IsEditing && EditorId != 0;
 
     public void SetDatabasePath(string path)
     {
@@ -98,10 +119,20 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnIsEditingChanged(bool value)
     {
+        OnPropertyChanged(nameof(CanManageScanLocations));
         SavePlatformCommand.NotifyCanExecuteChanged();
         DeletePlatformCommand.NotifyCanExecuteChanged();
         BrowseCuratedPathCommand.NotifyCanExecuteChanged();
         BrowseArchivePathCommand.NotifyCanExecuteChanged();
+        AddScanLocationCommand.NotifyCanExecuteChanged();
+        RemoveScanLocationCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnEditorIdChanged(long value)
+    {
+        OnPropertyChanged(nameof(CanManageScanLocations));
+        AddScanLocationCommand.NotifyCanExecuteChanged();
+        RemoveScanLocationCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -115,6 +146,7 @@ public partial class MainViewModel : ObservableObject
         EditorSlug = string.Empty;
         EditorCuratedPath = string.Empty;
         EditorArchivePath = string.Empty;
+        ClearScanLocations();
         StatusMessage = "Enter details for the new platform";
     }
 
@@ -148,6 +180,8 @@ public partial class MainViewModel : ObservableObject
 
             RefreshPlatformList(selectId: EditorId);
             IsEditing = true;
+            OnPropertyChanged(nameof(CanManageScanLocations));
+            AddScanLocationCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -196,6 +230,68 @@ public partial class MainViewModel : ObservableObject
 
     private bool CanDeletePlatform() => IsEditing && EditorId != 0;
 
+    [RelayCommand(CanExecute = nameof(CanManageScanLocations))]
+    private void AddScanLocation()
+    {
+        var selected = _folderPicker.PickFolder(null);
+        if (selected is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var created = _scanLocationService.AddScanLocation(EditorId, selected);
+            ScanLocations.Add(CreateScanLocationViewModel(created));
+            StatusMessage = $"Added scan folder for '{EditorName}'";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Add Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveScanLocation))]
+    private void RemoveScanLocation()
+    {
+        if (SelectedScanLocation is null)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            $"Remove scan folder '{SelectedScanLocation.Path}'?",
+            "Remove Scan Folder",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _scanLocationService.DeleteScanLocation(SelectedScanLocation.Id);
+            ScanLocations.Remove(SelectedScanLocation);
+            SelectedScanLocation = null;
+            StatusMessage = $"Removed scan folder from '{EditorName}'";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Remove Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private bool CanRemoveScanLocation() => CanManageScanLocations && SelectedScanLocation is not null;
+
+    partial void OnSelectedScanLocationChanged(ScanLocationViewModel? value)
+    {
+        RemoveScanLocationCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanBrowseFolders))]
     private void BrowseCuratedPath()
     {
@@ -234,7 +330,69 @@ public partial class MainViewModel : ObservableObject
         EditorCuratedPath = platform.CuratedMasterPath ?? string.Empty;
         EditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
         _suppressSlugUpdate = false;
+        LoadScanLocations(platformId);
         StatusMessage = $"Editing '{platform.Name}'";
+    }
+
+    private void LoadScanLocations(long platformId)
+    {
+        _suppressScanLocationUpdate = true;
+        ScanLocations.Clear();
+
+        foreach (var location in _scanLocationService.GetScanLocations(platformId))
+        {
+            ScanLocations.Add(CreateScanLocationViewModel(location));
+        }
+
+        SelectedScanLocation = null;
+        _suppressScanLocationUpdate = false;
+    }
+
+    private void ClearScanLocations()
+    {
+        _suppressScanLocationUpdate = true;
+        ScanLocations.Clear();
+        SelectedScanLocation = null;
+        _suppressScanLocationUpdate = false;
+    }
+
+    private ScanLocationViewModel CreateScanLocationViewModel(ROMerator.Data.Entities.ScanLocation location)
+    {
+        var viewModel = new ScanLocationViewModel(OnScanLocationChanged)
+        {
+            Id = location.Id,
+            PlatformId = location.PlatformId,
+            Path = location.Path,
+            Priority = location.Priority,
+            IsEnabled = location.Enabled,
+            TierHint = location.TierHint
+        };
+
+        return viewModel;
+    }
+
+    private void OnScanLocationChanged(ScanLocationViewModel viewModel)
+    {
+        if (_suppressScanLocationUpdate)
+        {
+            return;
+        }
+
+        try
+        {
+            _scanLocationService.UpdateScanLocation(
+                viewModel.Id,
+                viewModel.Priority,
+                viewModel.IsEnabled,
+                viewModel.TierHint);
+            StatusMessage = $"Updated scan folder for '{EditorName}'";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Update Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadScanLocations(EditorId);
+        }
     }
 
     private void RefreshPlatformList(long? selectId = null)
@@ -263,5 +421,6 @@ public partial class MainViewModel : ObservableObject
         EditorSlug = string.Empty;
         EditorCuratedPath = string.Empty;
         EditorArchivePath = string.Empty;
+        ClearScanLocations();
     }
 }

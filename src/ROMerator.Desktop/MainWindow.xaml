@@ -100,7 +100,7 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <StackPanel MaxWidth="640">
+                        <StackPanel>
                             <TextBlock Text="Platform Details"
                                        FontSize="18"
                                        FontWeight="SemiBold"
@@ -130,7 +130,7 @@
                             </DockPanel>
 
                             <TextBlock Text="Archive Master Path" Style="{StaticResource FieldLabel}" />
-                            <DockPanel Margin="0,0,0,16">
+                            <DockPanel Margin="0,0,0,20">
                                 <Button DockPanel.Dock="Right"
                                         Content="Browse..."
                                         Style="{StaticResource ActionButton}"
@@ -138,6 +138,83 @@
                                         Command="{Binding BrowseArchivePathCommand}" />
                                 <TextBox Text="{Binding EditorArchivePath, UpdateSourceTrigger=PropertyChanged}" />
                             </DockPanel>
+
+                            <TextBlock Text="Scan Folders"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,4" />
+                            <TextBlock Text="Source folders to search for ROMs. Lower priority numbers are preferred when picking canonical copies."
+                                       Foreground="#6C7086"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8" />
+                            <TextBlock Text="Save the platform before adding scan folders."
+                                       Foreground="#F9E2AF"
+                                       FontSize="11"
+                                       Margin="0,0,0,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CanManageScanLocations}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Add Folder"
+                                            Style="{StaticResource ActionButton}"
+                                            Command="{Binding AddScanLocationCommand}" />
+                                    <Button Content="Remove"
+                                            Style="{StaticResource ActionButton}"
+                                            Margin="0"
+                                            Command="{Binding RemoveScanLocationCommand}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DataGrid ItemsSource="{Binding ScanLocations}"
+                                      SelectedItem="{Binding SelectedScanLocation}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      MinHeight="120"
+                                      MaxHeight="220"
+                                      Margin="0,0,0,20"
+                                      IsEnabled="{Binding CanManageScanLocations}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Path"
+                                                        Binding="{Binding Path}"
+                                                        IsReadOnly="True"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Priority"
+                                                        Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}"
+                                                        Width="70" />
+                                    <DataGridCheckBoxColumn Header="Enabled"
+                                                            Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}"
+                                                            Width="70" />
+                                    <DataGridTemplateColumn Header="Source Hint" Width="150">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding TierHintDisplay}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="4,0" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                        <DataGridTemplateColumn.CellEditingTemplate>
+                                            <DataTemplate>
+                                                <ComboBox ItemsSource="{Binding DataContext.TierHintOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          SelectedItem="{Binding TierHint, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellEditingTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
 
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Save"
