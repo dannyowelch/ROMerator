@@ -3,12 +3,27 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:converters="clr-namespace:ROMerator.Desktop.Converters"
         mc:Ignorable="d"
         Title="ROMerator"
         Height="720"
         Width="1100"
         MinHeight="500"
         MinWidth="800">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="MinWidth" Value="80" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -33,7 +48,7 @@
 
         <Grid Grid.Row="1" Margin="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="260" />
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
@@ -43,15 +58,23 @@
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="12">
-                <StackPanel>
-                    <TextBlock Text="Platforms"
+                <DockPanel>
+                    <Button DockPanel.Dock="Bottom"
+                            Content="Add Platform"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding AddPlatformCommand}" />
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="Platforms"
                                FontWeight="SemiBold"
                                Margin="0,0,0,8" />
-                    <TextBlock Text="No platforms configured yet."
-                               TextWrapping="Wrap"
-                               Foreground="#6C7086"
-                               FontSize="12" />
-                </StackPanel>
+                    <ListBox ItemsSource="{Binding Platforms}"
+                             SelectedItem="{Binding SelectedPlatform}"
+                             DisplayMemberPath="Name"
+                             BorderThickness="0"
+                             Background="Transparent" />
+                </DockPanel>
             </Border>
 
             <Border Grid.Column="2"
@@ -59,19 +82,74 @@
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="16">
-                <StackPanel VerticalAlignment="Center"
-                            HorizontalAlignment="Center">
-                    <TextBlock Text="Welcome"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               HorizontalAlignment="Center" />
-                    <TextBlock Text="Add a platform to configure scan folders and master libraries."
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Foreground="#6C7086"
-                               Margin="0,8,0,0"
-                               MaxWidth="400" />
-                </StackPanel>
+                <Grid>
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Visibility="{Binding IsEditing, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                        <TextBlock Text="Select a platform"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Choose a platform from the list or click Add Platform to create one."
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Foreground="#6C7086"
+                                   Margin="0,8,0,0"
+                                   MaxWidth="400" />
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel MaxWidth="640">
+                            <TextBlock Text="Platform Details"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,16" />
+
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EditorName, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,0,0,12" />
+
+                            <TextBlock Text="ES-DE Folder" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EditorSlug, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,0,0,4" />
+                            <TextBlock Text="ES-DE ROM folder name used for exports (e.g. nes, genesis, tg-cd)."
+                                       Foreground="#6C7086"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,12" />
+
+                            <TextBlock Text="Curated Master Path" Style="{StaticResource FieldLabel}" />
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right"
+                                        Content="Browse..."
+                                        Style="{StaticResource ActionButton}"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding BrowseCuratedPathCommand}" />
+                                <TextBox Text="{Binding EditorCuratedPath, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+
+                            <TextBlock Text="Archive Master Path" Style="{StaticResource FieldLabel}" />
+                            <DockPanel Margin="0,0,0,16">
+                                <Button DockPanel.Dock="Right"
+                                        Content="Browse..."
+                                        Style="{StaticResource ActionButton}"
+                                        Margin="8,0,0,0"
+                                        Command="{Binding BrowseArchivePathCommand}" />
+                                <TextBox Text="{Binding EditorArchivePath, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Save"
+                                        Style="{StaticResource ActionButton}"
+                                        Command="{Binding SavePlatformCommand}" />
+                                <Button Content="Delete"
+                                        Style="{StaticResource ActionButton}"
+                                        Command="{Binding DeletePlatformCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Grid>
 
