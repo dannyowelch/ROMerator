@@ -53,4 +53,6 @@ public interface IGameFileRepository
     void ReplaceArchiveEntries(long containerFileId, IReadOnlyList<ArchiveEntryUpsert> entries);
 
     int MarkMissing(long platformId, long scanLocationId, IReadOnlySet<string> activePaths);
+
+    IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false);
 }

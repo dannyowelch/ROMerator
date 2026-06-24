@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ROMerator.Core.Collection;
 using ROMerator.Core.Platforms;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
@@ -16,6 +17,7 @@ public partial class MainViewModel : ObservableObject
     private readonly PlatformService _platformService;
     private readonly ScanLocationService _scanLocationService;
     private readonly IScanService _scanService;
+    private readonly CollectionService _collectionService;
     private readonly IFolderPicker _folderPicker;
     private bool _suppressSlugUpdate;
     private bool _suppressScanLocationUpdate;
@@ -25,17 +27,21 @@ public partial class MainViewModel : ObservableObject
         PlatformService platformService,
         ScanLocationService scanLocationService,
         IScanService scanService,
+        CollectionService collectionService,
         IFolderPicker folderPicker)
     {
         _platformService = platformService;
         _scanLocationService = scanLocationService;
         _scanService = scanService;
+        _collectionService = collectionService;
         _folderPicker = folderPicker;
     }
 
     public ObservableCollection<PlatformListItemViewModel> Platforms { get; } = [];
 
     public ObservableCollection<ScanLocationViewModel> ScanLocations { get; } = [];
+
+    public ObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
 
     public IReadOnlyList<ScanLocationTierHint> TierHintOptions { get; } =
     [
@@ -84,6 +90,21 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _scanStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _collectionSummaryText = string.Empty;
+
+    [ObservableProperty]
+    private string _collectionSearchText = string.Empty;
+
+    [ObservableProperty]
+    private bool _collectionDuplicatesOnly;
+
+    [ObservableProperty]
+    private bool _collectionIncludeMissing;
+
+    [ObservableProperty]
+    private int _selectedPlatformTabIndex;
 
     public bool CanManageScanLocations => IsEditing && EditorId != 0 && !IsScanning;
 
@@ -152,7 +173,14 @@ public partial class MainViewModel : ObservableObject
         NotifyScanCommandStates();
         AddScanLocationCommand.NotifyCanExecuteChanged();
         RemoveScanLocationCommand.NotifyCanExecuteChanged();
+        RefreshCollectionCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnCollectionSearchTextChanged(string value) => RefreshCollection();
+
+    partial void OnCollectionDuplicatesOnlyChanged(bool value) => RefreshCollection();
+
+    partial void OnCollectionIncludeMissingChanged(bool value) => RefreshCollection();
 
     partial void OnIsScanningChanged(bool value)
     {
@@ -332,6 +360,8 @@ public partial class MainViewModel : ObservableObject
                 $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
                 $"{result.FilesMarkedMissing} missing, {result.Errors} errors";
             ScanStatusText = StatusMessage;
+            RefreshCollection();
+            SelectedPlatformTabIndex = 1;
         }
         catch (OperationCanceledException)
         {
@@ -432,8 +462,39 @@ public partial class MainViewModel : ObservableObject
         EditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
         _suppressSlugUpdate = false;
         LoadScanLocations(platformId);
+        RefreshCollection();
         StatusMessage = $"Editing '{platform.Name}'";
     }
+
+    [RelayCommand(CanExecute = nameof(CanRefreshCollection))]
+    private void RefreshCollection()
+    {
+        CollectionEntries.Clear();
+        CollectionSummaryText = string.Empty;
+
+        if (EditorId == 0)
+        {
+            return;
+        }
+
+        var entries = _collectionService.GetPlatformCollection(
+            EditorId,
+            includeMissing: CollectionIncludeMissing,
+            searchText: CollectionSearchText,
+            duplicatesOnly: CollectionDuplicatesOnly);
+
+        foreach (var entry in entries)
+        {
+            CollectionEntries.Add(CollectionEntryViewModel.FromEntry(entry));
+        }
+
+        var summary = _collectionService.Summarize(entries);
+        CollectionSummaryText =
+            $"{summary.TotalCount} ROM(s) shown | {summary.HashDuplicateCount} hash duplicate(s) | " +
+            $"{summary.NameSizeDuplicateCount} name+size duplicate(s)";
+    }
+
+    private bool CanRefreshCollection() => EditorId != 0;
 
     private void LoadScanLocations(long platformId)
     {
@@ -523,5 +584,7 @@ public partial class MainViewModel : ObservableObject
         EditorCuratedPath = string.Empty;
         EditorArchivePath = string.Empty;
         ClearScanLocations();
+        CollectionEntries.Clear();
+        CollectionSummaryText = string.Empty;
     }
 }

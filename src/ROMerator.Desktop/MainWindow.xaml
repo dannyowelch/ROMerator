@@ -4,24 +4,18 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:converters="clr-namespace:ROMerator.Desktop.Converters"
+        xmlns:collection="clr-namespace:ROMerator.Core.Collection;assembly=ROMerator.Core"
         mc:Ignorable="d"
         Title="ROMerator"
         Height="720"
-        Width="1100"
+        Width="1200"
         MinHeight="500"
-        MinWidth="800">
+        MinWidth="800"
+        Background="{StaticResource Brush.Background}"
+        Foreground="{StaticResource Brush.Text}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
-        <Style x:Key="ActionButton" TargetType="Button">
-            <Setter Property="Padding" Value="12,6" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="MinWidth" Value="80" />
-        </Style>
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,4" />
-        </Style>
     </Window.Resources>
 
     <Grid>
@@ -32,16 +26,17 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="#1E1E2E"
+                Background="{StaticResource Brush.Mantle}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,0,0,1"
                 Padding="16,12">
             <StackPanel>
                 <TextBlock Text="ROMerator"
                            FontSize="22"
-                           FontWeight="SemiBold"
-                           Foreground="#CDD6F4" />
+                           FontWeight="SemiBold" />
                 <TextBlock Text="ROM discovery, catalog, and management"
                            FontSize="12"
-                           Foreground="#A6ADC8"
+                           Foreground="{StaticResource Brush.Subtext}"
                            Margin="0,4,0,0" />
             </StackPanel>
         </Border>
@@ -54,7 +49,8 @@
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0"
-                    BorderBrush="#313244"
+                    Background="{StaticResource Brush.Mantle}"
+                    BorderBrush="{StaticResource Brush.Border}"
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="12">
@@ -71,14 +67,13 @@
                                Margin="0,0,0,8" />
                     <ListBox ItemsSource="{Binding Platforms}"
                              SelectedItem="{Binding SelectedPlatform}"
-                             DisplayMemberPath="Name"
-                             BorderThickness="0"
-                             Background="Transparent" />
+                             DisplayMemberPath="Name" />
                 </DockPanel>
             </Border>
 
             <Border Grid.Column="2"
-                    BorderBrush="#313244"
+                    Background="{StaticResource Brush.Mantle}"
+                    BorderBrush="{StaticResource Brush.Border}"
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="16">
@@ -91,172 +86,280 @@
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
                         <TextBlock Text="Choose a platform from the list or click Add Platform to create one."
+                                   Style="{StaticResource MutedText}"
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"
-                                   Foreground="#6C7086"
                                    Margin="0,8,0,0"
                                    MaxWidth="400" />
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <StackPanel>
-                            <TextBlock Text="Platform Details"
-                                       FontSize="18"
-                                       FontWeight="SemiBold"
-                                       Margin="0,0,0,16" />
+                    <TabControl Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                SelectedIndex="{Binding SelectedPlatformTabIndex}">
+                        <TabItem Header="Configuration">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Platform Details"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,16" />
 
-                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding EditorName, UpdateSourceTrigger=PropertyChanged}"
-                                     Margin="0,0,0,12" />
+                                    <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding EditorName, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,12" />
 
-                            <TextBlock Text="ES-DE Folder" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding EditorSlug, UpdateSourceTrigger=PropertyChanged}"
-                                     Margin="0,0,0,4" />
-                            <TextBlock Text="ES-DE ROM folder name used for exports (e.g. nes, genesis, tg-cd)."
-                                       Foreground="#6C7086"
-                                       FontSize="11"
-                                       TextWrapping="Wrap"
-                                       Margin="0,0,0,12" />
+                                    <TextBlock Text="ES-DE Folder" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding EditorSlug, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,0,4" />
+                                    <TextBlock Text="ES-DE ROM folder name used for exports (e.g. nes, genesis, tg-cd)."
+                                               Style="{StaticResource MutedText}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,12" />
 
-                            <TextBlock Text="Curated Master Path" Style="{StaticResource FieldLabel}" />
-                            <DockPanel Margin="0,0,0,12">
-                                <Button DockPanel.Dock="Right"
-                                        Content="Browse..."
-                                        Style="{StaticResource ActionButton}"
-                                        Margin="8,0,0,0"
-                                        Command="{Binding BrowseCuratedPathCommand}" />
-                                <TextBox Text="{Binding EditorCuratedPath, UpdateSourceTrigger=PropertyChanged}" />
-                            </DockPanel>
+                                    <TextBlock Text="Curated Master Path" Style="{StaticResource FieldLabel}" />
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Browse..."
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="8,0,0,0"
+                                                Command="{Binding BrowseCuratedPathCommand}" />
+                                        <TextBox Text="{Binding EditorCuratedPath, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DockPanel>
 
-                            <TextBlock Text="Archive Master Path" Style="{StaticResource FieldLabel}" />
-                            <DockPanel Margin="0,0,0,20">
-                                <Button DockPanel.Dock="Right"
-                                        Content="Browse..."
-                                        Style="{StaticResource ActionButton}"
-                                        Margin="8,0,0,0"
-                                        Command="{Binding BrowseArchivePathCommand}" />
-                                <TextBox Text="{Binding EditorArchivePath, UpdateSourceTrigger=PropertyChanged}" />
-                            </DockPanel>
+                                    <TextBlock Text="Archive Master Path" Style="{StaticResource FieldLabel}" />
+                                    <DockPanel Margin="0,0,0,20">
+                                        <Button DockPanel.Dock="Right"
+                                                Content="Browse..."
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="8,0,0,0"
+                                                Command="{Binding BrowseArchivePathCommand}" />
+                                        <TextBox Text="{Binding EditorArchivePath, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DockPanel>
 
-                            <TextBlock Text="Scan Folders"
-                                       FontSize="16"
-                                       FontWeight="SemiBold"
-                                       Margin="0,0,0,4" />
-                            <TextBlock Text="Source folders to search for ROMs. Lower priority numbers are preferred when picking canonical copies."
-                                       Foreground="#6C7086"
-                                       FontSize="11"
-                                       TextWrapping="Wrap"
-                                       Margin="0,0,0,8" />
-                            <TextBlock Text="Save the platform before adding scan folders."
-                                       Foreground="#F9E2AF"
-                                       FontSize="11"
-                                       Margin="0,0,0,8">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CanManageScanLocations}" Value="False">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                    <TextBlock Text="Scan Folders"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,4" />
+                                    <TextBlock Text="Source folders to search for ROMs. Lower priority numbers are preferred when picking canonical copies."
+                                               Style="{StaticResource MutedText}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,8" />
+                                    <TextBlock Text="Save the platform before adding scan folders."
+                                               Foreground="{StaticResource Brush.Warning}"
+                                               FontSize="11"
+                                               Margin="0,0,0,8"
+                                               Visibility="Collapsed">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanManageScanLocations}" Value="False">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
 
-                            <DockPanel Margin="0,0,0,8">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Button Content="Add Folder"
-                                            Style="{StaticResource ActionButton}"
-                                            Command="{Binding AddScanLocationCommand}" />
-                                    <Button Content="Remove"
-                                            Style="{StaticResource ActionButton}"
-                                            Margin="0"
-                                            Command="{Binding RemoveScanLocationCommand}" />
+                                    <DockPanel Margin="0,0,0,8">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Content="Add Folder"
+                                                    Style="{StaticResource ActionButton}"
+                                                    Command="{Binding AddScanLocationCommand}" />
+                                            <Button Content="Remove"
+                                                    Style="{StaticResource ActionButton}"
+                                                    Margin="0"
+                                                    Command="{Binding RemoveScanLocationCommand}" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <DataGrid ItemsSource="{Binding ScanLocations}"
+                                              SelectedItem="{Binding SelectedScanLocation}"
+                                              AutoGenerateColumns="False"
+                                              CanUserAddRows="False"
+                                              CanUserDeleteRows="False"
+                                              HeadersVisibility="Column"
+                                              MinHeight="120"
+                                              MaxHeight="220"
+                                              Margin="0,0,0,12"
+                                              IsEnabled="{Binding CanManageScanLocations}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Path"
+                                                                Binding="{Binding Path}"
+                                                                IsReadOnly="True"
+                                                                Width="*" />
+                                            <DataGridTextColumn Header="Priority"
+                                                                Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}"
+                                                                Width="70" />
+                                            <DataGridCheckBoxColumn Header="Enabled"
+                                                                    Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}"
+                                                                    Width="70" />
+                                            <DataGridTemplateColumn Header="Source Hint" Width="150">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding TierHintDisplay}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="4,0" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                                <DataGridTemplateColumn.CellEditingTemplate>
+                                                    <DataTemplate>
+                                                        <ComboBox ItemsSource="{Binding DataContext.TierHintOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding TierHint, UpdateSourceTrigger=PropertyChanged}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellEditingTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+
+                                    <TextBlock Text="Discovery Scan"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,8" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Button Content="Scan Now"
+                                                Style="{StaticResource ActionButton}"
+                                                Command="{Binding ScanPlatformCommand}" />
+                                        <Button Content="Cancel"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="0"
+                                                Command="{Binding CancelScanCommand}" />
+                                    </StackPanel>
+                                    <ProgressBar Height="8"
+                                                 Margin="0,0,0,8"
+                                                 Minimum="0"
+                                                 Maximum="100"
+                                                 Value="{Binding ScanProgressValue}"
+                                                 IsIndeterminate="{Binding IsScanIndeterminate}" />
+                                    <TextBlock Text="{Binding ScanStatusText}"
+                                               Style="{StaticResource MutedText}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,20" />
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Save"
+                                                Style="{StaticResource ActionButton}"
+                                                Command="{Binding SavePlatformCommand}" />
+                                        <Button Content="Delete"
+                                                Style="{StaticResource ActionButton}"
+                                                Command="{Binding DeletePlatformCommand}" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </DockPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Collection">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                            <DataGrid ItemsSource="{Binding ScanLocations}"
-                                      SelectedItem="{Binding SelectedScanLocation}"
-                                      AutoGenerateColumns="False"
-                                      CanUserAddRows="False"
-                                      CanUserDeleteRows="False"
-                                      HeadersVisibility="Column"
-                                      GridLinesVisibility="Horizontal"
-                                      MinHeight="120"
-                                      MaxHeight="220"
-                                      Margin="0,0,0,12"
-                                      IsEnabled="{Binding CanManageScanLocations}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Path"
-                                                        Binding="{Binding Path}"
-                                                        IsReadOnly="True"
-                                                        Width="*" />
-                                    <DataGridTextColumn Header="Priority"
-                                                        Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}"
-                                                        Width="70" />
-                                    <DataGridCheckBoxColumn Header="Enabled"
-                                                            Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBlock Grid.Row="0"
+                                           Text="{Binding CollectionSummaryText}"
+                                           Foreground="{StaticResource Brush.Subtext}"
+                                           Margin="0,0,0,8" />
+
+                                <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Refresh"
+                                            Style="{StaticResource ActionButton}"
+                                            Command="{Binding RefreshCollectionCommand}" />
+                                    <TextBox Text="{Binding CollectionSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,8,0"
+                                             ToolTip="Search title, filename, path, or hash" />
+                                </DockPanel>
+
+                                <StackPanel Grid.Row="2"
+                                            Orientation="Horizontal"
+                                            Margin="0,0,0,8">
+                                    <CheckBox Content="Duplicates only"
+                                              IsChecked="{Binding CollectionDuplicatesOnly}"
+                                              Margin="0,0,16,0"
+                                              VerticalAlignment="Center" />
+                                    <CheckBox Content="Include missing"
+                                              IsChecked="{Binding CollectionIncludeMissing}"
+                                              Margin="0,0,16,0"
+                                              VerticalAlignment="Center" />
+                                    <Border Width="14"
+                                            Height="14"
+                                            Background="{StaticResource Brush.DuplicateHashLegend}"
+                                            Margin="0,0,6,0" />
+                                    <TextBlock Text="Hash duplicate"
+                                               Style="{StaticResource MutedText}"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <Border Width="14"
+                                            Height="14"
+                                            Background="{StaticResource Brush.DuplicateNameSizeLegend}"
+                                            Margin="0,0,6,0" />
+                                    <TextBlock Text="Name+size duplicate"
+                                               Style="{StaticResource MutedText}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <DataGrid Grid.Row="3"
+                                          ItemsSource="{Binding CollectionEntries}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          HeadersVisibility="Column"
+                                          EnableRowVirtualization="True"
+                                          EnableColumnVirtualization="True">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DuplicateKind}"
+                                                             Value="{x:Static collection:DuplicateKind.Hash}">
+                                                    <Setter Property="Background"
+                                                            Value="{StaticResource Brush.DuplicateHash}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DuplicateKind}"
+                                                             Value="{x:Static collection:DuplicateKind.NameAndSize}">
+                                                    <Setter Property="Background"
+                                                            Value="{StaticResource Brush.DuplicateNameSize}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Title"
+                                                            Binding="{Binding GameTitle}"
+                                                            Width="180" />
+                                        <DataGridTextColumn Header="Filename"
+                                                            Binding="{Binding Filename}"
+                                                            Width="160" />
+                                        <DataGridTextColumn Header="Size"
+                                                            Binding="{Binding SizeDisplay}"
+                                                            Width="80" />
+                                        <DataGridTextColumn Header="Type"
+                                                            Binding="{Binding ContainerDisplay}"
+                                                            Width="100" />
+                                        <DataGridTextColumn Header="Status"
+                                                            Binding="{Binding StatusDisplay}"
                                                             Width="70" />
-                                    <DataGridTemplateColumn Header="Source Hint" Width="150">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding TierHintDisplay}"
-                                                           VerticalAlignment="Center"
-                                                           Margin="4,0" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                        <DataGridTemplateColumn.CellEditingTemplate>
-                                            <DataTemplate>
-                                                <ComboBox ItemsSource="{Binding DataContext.TierHintOptions, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                          SelectedItem="{Binding TierHint, UpdateSourceTrigger=PropertyChanged}" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellEditingTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-
-                            <TextBlock Text="Discovery Scan"
-                                       FontSize="16"
-                                       FontWeight="SemiBold"
-                                       Margin="0,0,0,8" />
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <Button Content="Scan Now"
-                                        Style="{StaticResource ActionButton}"
-                                        Command="{Binding ScanPlatformCommand}" />
-                                <Button Content="Cancel"
-                                        Style="{StaticResource ActionButton}"
-                                        Margin="0"
-                                        Command="{Binding CancelScanCommand}" />
-                            </StackPanel>
-                            <ProgressBar Height="8"
-                                         Margin="0,0,0,8"
-                                         Minimum="0"
-                                         Maximum="100"
-                                         Value="{Binding ScanProgressValue}"
-                                         IsIndeterminate="{Binding IsScanIndeterminate}" />
-                            <TextBlock Text="{Binding ScanStatusText}"
-                                       Foreground="#6C7086"
-                                       FontSize="11"
-                                       TextWrapping="Wrap"
-                                       Margin="0,0,0,20" />
-
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Save"
-                                        Style="{StaticResource ActionButton}"
-                                        Command="{Binding SavePlatformCommand}" />
-                                <Button Content="Delete"
-                                        Style="{StaticResource ActionButton}"
-                                        Command="{Binding DeletePlatformCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                                        <DataGridTextColumn Header="Duplicate"
+                                                            Binding="{Binding DuplicateLabel}"
+                                                            Width="130" />
+                                        <DataGridTextColumn Header="SHA-1"
+                                                            Binding="{Binding Sha1Display}"
+                                                            Width="220" />
+                                        <DataGridTextColumn Header="Path"
+                                                            Binding="{Binding AbsolutePath}"
+                                                            Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
                 </Grid>
             </Border>
         </Grid>
 
         <Border Grid.Row="2"
-                Background="#181825"
+                Background="{StaticResource Brush.Mantle}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,1,0,0"
                 Padding="12,8">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -265,12 +368,11 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
                            Text="{Binding StatusMessage}"
-                           Foreground="#BAC2DE"
+                           Foreground="{StaticResource Brush.Subtext}"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding DatabasePath}"
-                           Foreground="#6C7086"
-                           FontSize="11"
+                           Style="{StaticResource MutedText}"
                            VerticalAlignment="Center" />
             </Grid>
         </Border>

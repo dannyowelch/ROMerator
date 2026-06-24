@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using ROMerator.Core.Collection;
 using ROMerator.Core.Platforms;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
@@ -27,12 +28,14 @@ public partial class MainWindow : Window
         var platformService = new PlatformService(platformRepository, platformSeeder);
         var scanLocationService = new ScanLocationService(scanLocationRepository);
         var scanService = new ScanService(platformService, scanLocationService, gameFileRepository);
+        var collectionService = new CollectionService(gameFileRepository);
         platformService.EnsureDefaultPlatformsSeeded();
 
         var viewModel = new MainViewModel(
             platformService,
             scanLocationService,
             scanService,
+            collectionService,
             new WindowsFolderPicker());
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadPlatforms();

@@ -137,6 +137,60 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return marked;
     }
 
+    public IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT f.id, f.platform_id, f.scan_location_id, f.absolute_path, f.filename, f.extension,
+                   f.size, f.mtime_utc, f.sha1, f.container_type, f.status, f.last_scanned_at,
+                   sl.path,
+                   (SELECT COUNT(*) FROM archive_entries ae WHERE ae.container_file_id = f.id) AS archive_entry_count
+            FROM files f
+            LEFT JOIN scan_locations sl ON f.scan_location_id = sl.id
+            WHERE f.platform_id = $platformId
+            ORDER BY f.filename COLLATE NOCASE;
+            """;
+        command.Parameters.AddWithValue("$platformId", platformId);
+
+        var results = new List<PlatformGameFile>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var file = new GameFile
+            {
+                Id = reader.GetInt64(0),
+                PlatformId = reader.GetInt64(1),
+                ScanLocationId = reader.IsDBNull(2) ? null : reader.GetInt64(2),
+                AbsolutePath = reader.GetString(3),
+                Filename = reader.GetString(4),
+                Extension = reader.IsDBNull(5) ? null : reader.GetString(5),
+                Size = reader.GetInt64(6),
+                MtimeUtc = DateTime.Parse(reader.GetString(7)),
+                Sha1 = reader.IsDBNull(8) ? null : reader.GetString(8),
+                ContainerType = ParseContainerType(reader.GetString(9)),
+                Status = reader.GetString(10) == "missing" ? FileStatus.Missing : FileStatus.Active,
+                LastScannedAt = DateTime.Parse(reader.GetString(11))
+            };
+
+            if (!includeMissing && file.Status == FileStatus.Missing)
+            {
+                continue;
+            }
+
+            results.Add(new PlatformGameFile
+            {
+                File = file,
+                ScanLocationPath = reader.IsDBNull(12) ? null : reader.GetString(12),
+                ArchiveEntryCount = reader.GetInt32(13)
+            });
+        }
+
+        return results;
+    }
+
     private long Insert(GameFileUpsert file)
     {
         using var connection = connectionFactory.CreateConnection();
