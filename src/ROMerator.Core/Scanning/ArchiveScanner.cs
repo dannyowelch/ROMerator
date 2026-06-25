@@ -12,9 +12,11 @@ public static class ArchiveScanner
 {
     public static async Task<IReadOnlyList<ArchiveEntryScanResult>> ScanArchiveAsync(
         string archivePath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<long, string, bool>? shouldHash = null)
     {
         var results = new List<ArchiveEntryScanResult>();
+        shouldHash ??= static (_, _) => true;
 
         using var archive = ArchiveFactory.OpenArchive(archivePath);
         foreach (var entry in archive.Entries)
@@ -41,14 +43,17 @@ public static class ArchiveScanner
             var size = entry.Size;
             string? sha1 = null;
 
-            try
+            if (shouldHash(size, innerPath))
             {
-                await using var stream = entry.OpenEntryStream();
-                sha1 = await FileHasher.ComputeSha1HexAsync(stream, cancellationToken);
-            }
-            catch
-            {
-                // Keep metadata even if hashing fails.
+                try
+                {
+                    await using var stream = entry.OpenEntryStream();
+                    sha1 = await FileHasher.ComputeSha1HexAsync(stream, cancellationToken);
+                }
+                catch
+                {
+                    // Keep metadata even if hashing fails.
+                }
             }
 
             results.Add(new ArchiveEntryScanResult(innerPath, size, sha1));

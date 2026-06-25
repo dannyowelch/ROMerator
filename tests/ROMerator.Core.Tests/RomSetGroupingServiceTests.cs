@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using ROMerator.Core.Collection;
+using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
@@ -105,6 +106,7 @@ public class RomSetGroupingServiceTests
         var scanLocationRepository = new ScanLocationRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
+        var globalOptionsService = new GlobalOptionsService(new GlobalOptionsRepository(connectionFactory));
         var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
         var scanLocationService = new ScanLocationService(scanLocationRepository);
         var romSetGroupingService = new RomSetGroupingService(
@@ -115,7 +117,8 @@ public class RomSetGroupingServiceTests
             platformService,
             scanLocationService,
             gameFileRepository,
-            romSetGroupingService);
+            romSetGroupingService,
+            globalOptionsService);
         var collectionService = new CollectionService(gameFileRepository, romSetRepository);
 
         return new TestServices(

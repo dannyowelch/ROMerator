@@ -5,7 +5,7 @@ namespace ROMerator.Data;
 
 public static class DatabaseInitializer
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     public static void Initialize(string databasePath)
     {
@@ -53,6 +53,13 @@ public static class DatabaseInitializer
         {
             ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v4.sql"));
             SetSchemaVersion(connection, 4);
+            appliedVersion = 4;
+        }
+
+        if (appliedVersion < 5)
+        {
+            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v5.sql"));
+            SetSchemaVersion(connection, 5);
         }
     }
 

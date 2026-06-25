@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using Microsoft.Data.Sqlite;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.Options;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
@@ -258,15 +259,104 @@ public class ScanServiceTests
         }
     }
 
-    private static ScanTestContext CreateScanContext(string databasePath)
+    [Fact]
+    public async Task ScanPlatformAsync_skips_hash_for_skipped_extensions_by_default()
+    {
+        var databasePath = CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var chdPath = Path.Combine(workspace, "disc.chd");
+        var nesPath = Path.Combine(workspace, "game.nes");
+        await File.WriteAllBytesAsync(chdPath, [0x01, 0x02]);
+        await File.WriteAllBytesAsync(nesPath, [0x4E, 0x45, 0x53, 0x1A]);
+
+        try
+        {
+            var context = CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Sega CD", "segacd");
+            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var chdFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(chdPath));
+            var nesFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(nesPath));
+            Assert.NotNull(chdFile);
+            Assert.NotNull(nesFile);
+            Assert.Null(chdFile.Sha1);
+            Assert.NotNull(nesFile.Sha1);
+        }
+        finally
+        {
+            CleanupDatabase(databasePath);
+            if (Directory.Exists(workspace))
+            {
+                Directory.Delete(workspace, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_skips_hash_for_files_larger_than_threshold_when_enabled()
+    {
+        var databasePath = CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var threshold = 1024L;
+        var largePath = Path.Combine(workspace, "large.chd");
+        await using (var stream = File.Create(largePath))
+        {
+            stream.SetLength(threshold + 1);
+        }
+
+        try
+        {
+            var context = CreateScanContext(databasePath, options =>
+            {
+                options.SkipHashForLargeFiles = true;
+                options.LargeFileHashThresholdBytes = threshold;
+            });
+            var platform = context.PlatformService.CreatePlatform("Sega CD", "segacd");
+            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var largeFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(largePath));
+            Assert.NotNull(largeFile);
+            Assert.Null(largeFile.Sha1);
+            Assert.Equal(threshold + 1, largeFile.Size);
+        }
+        finally
+        {
+            CleanupDatabase(databasePath);
+            if (Directory.Exists(workspace))
+            {
+                Directory.Delete(workspace, recursive: true);
+            }
+        }
+    }
+
+    private static ScanTestContext CreateScanContext(
+        string databasePath,
+        Action<GlobalOptions>? configureOptions = null)
     {
         var connectionFactory = new SqliteConnectionFactory(databasePath);
         var platformRepository = new PlatformRepository(connectionFactory);
         var scanLocationRepository = new ScanLocationRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
+        var globalOptionsRepository = new GlobalOptionsRepository(connectionFactory);
         var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
         var scanLocationService = new ScanLocationService(scanLocationRepository);
+        var globalOptionsService = new GlobalOptionsService(globalOptionsRepository);
+        if (configureOptions is not null)
+        {
+            var options = globalOptionsService.GetOptions();
+            configureOptions(options);
+            globalOptionsService.SaveOptions(options);
+        }
+
         var romSetGroupingService = new RomSetGroupingService(
             scanLocationService,
             gameFileRepository,
@@ -275,7 +365,8 @@ public class ScanServiceTests
             platformService,
             scanLocationService,
             gameFileRepository,
-            romSetGroupingService);
+            romSetGroupingService,
+            globalOptionsService);
 
         return new ScanTestContext(
             scanService,

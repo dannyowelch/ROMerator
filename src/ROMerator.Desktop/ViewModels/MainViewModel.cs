@@ -3,6 +3,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Collection;
+using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
 using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
@@ -21,6 +22,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IScanService _scanService;
     private readonly CollectionService _collectionService;
     private readonly RomSetManagementService _romSetManagementService;
+    private readonly GlobalOptionsService _globalOptionsService;
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private bool _suppressSlugUpdate;
@@ -35,6 +37,7 @@ public partial class MainViewModel : ObservableObject
         IScanService scanService,
         CollectionService collectionService,
         RomSetManagementService romSetManagementService,
+        GlobalOptionsService globalOptionsService,
         IFolderPicker folderPicker,
         IBulkImportWizardLauncher bulkImportWizardLauncher)
     {
@@ -43,6 +46,7 @@ public partial class MainViewModel : ObservableObject
         _scanService = scanService;
         _collectionService = collectionService;
         _romSetManagementService = romSetManagementService;
+        _globalOptionsService = globalOptionsService;
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
     }
@@ -244,6 +248,21 @@ public partial class MainViewModel : ObservableObject
         if (result.SkippedDuplicateCount > 0)
         {
             StatusMessage += $" Skipped {result.SkippedDuplicateCount} duplicate(s).";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenGlobalOptions()
+    {
+        var viewModel = new GlobalOptionsViewModel(_globalOptionsService);
+        var window = new GlobalOptionsWindow(viewModel)
+        {
+            Owner = Application.Current.MainWindow
+        };
+
+        if (window.ShowDialog() == true)
+        {
+            StatusMessage = "Global options saved.";
         }
     }
 

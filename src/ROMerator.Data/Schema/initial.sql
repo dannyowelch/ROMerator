@@ -142,3 +142,8 @@ CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 CREATE INDEX IF NOT EXISTS idx_archive_entries_container ON archive_entries(container_file_id);
 CREATE INDEX IF NOT EXISTS idx_rom_sets_platform ON rom_sets(platform_id);
 CREATE INDEX IF NOT EXISTS idx_duplicate_groups_platform ON duplicate_groups(platform_id);
+
+CREATE TABLE IF NOT EXISTS global_options (
+    id              INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    options_json    TEXT NOT NULL
+);

@@ -32,15 +32,26 @@
                 BorderBrush="{StaticResource Brush.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="16,12">
-            <StackPanel>
-                <TextBlock Text="ROMerator"
-                           FontSize="22"
-                           FontWeight="SemiBold" />
-                <TextBlock Text="ROM discovery, catalog, and management"
-                           FontSize="12"
-                           Foreground="{StaticResource Brush.Subtext}"
-                           Margin="0,4,0,0" />
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="ROMerator"
+                               FontSize="22"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="ROM discovery, catalog, and management"
+                               FontSize="12"
+                               Foreground="{StaticResource Brush.Subtext}"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Content="Options"
+                        Style="{StaticResource ActionButton}"
+                        VerticalAlignment="Center"
+                        Command="{Binding OpenGlobalOptionsCommand}" />
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1" Margin="16">

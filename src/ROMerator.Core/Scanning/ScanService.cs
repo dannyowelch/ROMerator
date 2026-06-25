@@ -1,4 +1,5 @@
 using ROMerator.Core.Hashing;
+using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data.Enums;
@@ -12,17 +13,20 @@ public sealed class ScanService : IScanService
     private readonly ScanLocationService _scanLocationService;
     private readonly IGameFileRepository _gameFileRepository;
     private readonly RomSetGroupingService _romSetGroupingService;
+    private readonly GlobalOptionsService _globalOptionsService;
 
     public ScanService(
         PlatformService platformService,
         ScanLocationService scanLocationService,
         IGameFileRepository gameFileRepository,
-        RomSetGroupingService romSetGroupingService)
+        RomSetGroupingService romSetGroupingService,
+        GlobalOptionsService globalOptionsService)
     {
         _platformService = platformService;
         _scanLocationService = scanLocationService;
         _gameFileRepository = gameFileRepository;
         _romSetGroupingService = romSetGroupingService;
+        _globalOptionsService = globalOptionsService;
     }
 
     public async Task<ScanResult> ScanPlatformAsync(
@@ -44,12 +48,21 @@ public sealed class ScanService : IScanService
         }
 
         var result = new ScanAccumulator();
+        var hashingOptions = _globalOptionsService.GetOptions();
+        var skipHashExtensions = SkipHashExtensionsParser.Parse(hashingOptions.SkipHashExtensions);
         Report(progress, ScanPhase.Starting, platform.Name, null, result);
 
         foreach (var scanLocation in scanLocations)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ScanLocationAsync(platformId, scanLocation, result, progress, cancellationToken);
+            await ScanLocationAsync(
+                platformId,
+                scanLocation,
+                hashingOptions,
+                skipHashExtensions,
+                result,
+                progress,
+                cancellationToken);
         }
 
         Report(progress, ScanPhase.GroupingSets, platform.Name, null, result);
@@ -62,6 +75,8 @@ public sealed class ScanService : IScanService
     private async Task ScanLocationAsync(
         long platformId,
         Data.Entities.ScanLocation scanLocation,
+        GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
         ScanAccumulator result,
         IProgress<ScanProgress>? progress,
         CancellationToken cancellationToken)
@@ -96,6 +111,8 @@ public sealed class ScanService : IScanService
                         platformId,
                         scanLocation.Id,
                         normalizedPath,
+                        hashingOptions,
+                        skipHashExtensions,
                         result,
                         cancellationToken);
                 }
@@ -106,6 +123,8 @@ public sealed class ScanService : IScanService
                         scanLocation.Id,
                         normalizedPath,
                         ContainerType.None,
+                        hashingOptions,
+                        skipHashExtensions,
                         result,
                         cancellationToken);
                 }
@@ -129,19 +148,24 @@ public sealed class ScanService : IScanService
         long scanLocationId,
         string absolutePath,
         ContainerType containerType,
+        GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
         ScanAccumulator result,
         CancellationToken cancellationToken)
     {
         var fileInfo = new FileInfo(absolutePath);
         string? sha1 = null;
 
-        try
+        if (hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions))
         {
-            sha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
-        }
-        catch
-        {
-            result.Errors++;
+            try
+            {
+                sha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
+            }
+            catch
+            {
+                result.Errors++;
+            }
         }
 
         var upsert = BuildUpsert(platformId, scanLocationId, fileInfo, containerType, sha1);
@@ -152,6 +176,8 @@ public sealed class ScanService : IScanService
         long platformId,
         long scanLocationId,
         string absolutePath,
+        GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
         ScanAccumulator result,
         CancellationToken cancellationToken)
     {
@@ -161,13 +187,16 @@ public sealed class ScanService : IScanService
             : ContainerType.Zip;
 
         string? containerSha1 = null;
-        try
+        if (hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions))
         {
-            containerSha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
-        }
-        catch
-        {
-            result.Errors++;
+            try
+            {
+                containerSha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
+            }
+            catch
+            {
+                result.Errors++;
+            }
         }
 
         var upsert = BuildUpsert(platformId, scanLocationId, fileInfo, containerType, containerSha1);
@@ -176,7 +205,13 @@ public sealed class ScanService : IScanService
         IReadOnlyList<ArchiveEntryScanResult> entries;
         try
         {
-            entries = await ArchiveScanner.ScanArchiveAsync(absolutePath, cancellationToken);
+            entries = await ArchiveScanner.ScanArchiveAsync(
+                absolutePath,
+                cancellationToken,
+                (size, innerPath) => hashingOptions.ShouldHash(
+                    size,
+                    Path.GetExtension(innerPath),
+                    skipHashExtensions));
         }
         catch
         {

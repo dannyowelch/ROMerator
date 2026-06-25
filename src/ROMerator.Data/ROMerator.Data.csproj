@@ -15,6 +15,7 @@
     <EmbeddedResource Include="Schema\migration_v2.sql" />
     <EmbeddedResource Include="Schema\migration_v3.sql" />
     <EmbeddedResource Include="Schema\migration_v4.sql" />
+    <EmbeddedResource Include="Schema\migration_v5.sql" />
   </ItemGroup>
 
 </Project>
