@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IScanService _scanService;
     private readonly CollectionService _collectionService;
     private readonly IFolderPicker _folderPicker;
+    private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private bool _suppressSlugUpdate;
     private bool _suppressScanLocationUpdate;
     private CancellationTokenSource? _scanCancellation;
@@ -28,13 +29,15 @@ public partial class MainViewModel : ObservableObject
         ScanLocationService scanLocationService,
         IScanService scanService,
         CollectionService collectionService,
-        IFolderPicker folderPicker)
+        IFolderPicker folderPicker,
+        IBulkImportWizardLauncher bulkImportWizardLauncher)
     {
         _platformService = platformService;
         _scanLocationService = scanLocationService;
         _scanService = scanService;
         _collectionService = collectionService;
         _folderPicker = folderPicker;
+        _bulkImportWizardLauncher = bulkImportWizardLauncher;
     }
 
     public ObservableCollection<PlatformListItemViewModel> Platforms { get; } = [];
@@ -185,6 +188,28 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsScanningChanged(bool value)
     {
         NotifyScanCommandStates();
+    }
+
+    [RelayCommand]
+    private void OpenBulkImportWizard()
+    {
+        var result = _bulkImportWizardLauncher.Launch(Application.Current.MainWindow);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (EditorId != 0)
+        {
+            LoadScanLocations(EditorId);
+            NotifyScanCommandStates();
+        }
+
+        StatusMessage = $"Added {result.AddedCount} scan folder(s) across platforms.";
+        if (result.SkippedDuplicateCount > 0)
+        {
+            StatusMessage += $" Skipped {result.SkippedDuplicateCount} duplicate(s).";
+        }
     }
 
     [RelayCommand]

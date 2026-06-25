@@ -61,6 +61,12 @@
                             Margin="0,8,0,0"
                             HorizontalAlignment="Stretch"
                             Command="{Binding AddPlatformCommand}" />
+                    <Button DockPanel.Dock="Bottom"
+                            Content="Import Collection"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,8,0,0"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding OpenBulkImportWizardCommand}" />
                     <TextBlock DockPanel.Dock="Top"
                                Text="Platforms"
                                FontWeight="SemiBold"

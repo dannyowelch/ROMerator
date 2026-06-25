@@ -27,8 +27,10 @@ public partial class MainWindow : Window
         var platformSeeder = new PlatformSeeder(platformRepository);
         var platformService = new PlatformService(platformRepository, platformSeeder);
         var scanLocationService = new ScanLocationService(scanLocationRepository);
+        var bulkImportService = new BulkScanFolderImportService(platformService, scanLocationService);
         var scanService = new ScanService(platformService, scanLocationService, gameFileRepository);
         var collectionService = new CollectionService(gameFileRepository);
+        var folderPicker = new WindowsFolderPicker();
         platformService.EnsureDefaultPlatformsSeeded();
 
         var viewModel = new MainViewModel(
@@ -36,7 +38,8 @@ public partial class MainWindow : Window
             scanLocationService,
             scanService,
             collectionService,
-            new WindowsFolderPicker());
+            folderPicker,
+            new BulkImportWizardLauncher(bulkImportService, platformService, folderPicker));
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadPlatforms();
 
