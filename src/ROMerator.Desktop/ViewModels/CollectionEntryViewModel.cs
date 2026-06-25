@@ -1,4 +1,5 @@
 using ROMerator.Core.Collection;
+using ROMerator.Data.Enums;
 
 namespace ROMerator.Desktop.ViewModels;
 
@@ -24,11 +25,22 @@ public sealed class CollectionEntryViewModel
 
     public DuplicateKind DuplicateKind { get; init; }
 
+    public long? RomSetId { get; init; }
+
+    public Data.Enums.RomSetType? SetType { get; init; }
+
+    public RomSetSource? RomSetSource { get; init; }
+
+    public bool HasRomSet => RomSetId.HasValue;
+
     public static CollectionEntryViewModel FromEntry(CollectionEntry entry)
     {
         return new CollectionEntryViewModel
         {
             FileId = entry.FileId,
+            RomSetId = entry.RomSetId,
+            SetType = entry.RomSetType,
+            RomSetSource = entry.RomSetSource,
             GameTitle = entry.GameTitle,
             Filename = entry.Filename,
             SizeDisplay = FileSizeFormatter.Format(entry.SizeBytes),
@@ -48,6 +60,28 @@ public sealed class CollectionEntryViewModel
 
     private static string FormatContainer(CollectionEntry entry)
     {
+        if (entry.RomSetType == Data.Enums.RomSetType.Folder)
+        {
+            var fileCount = entry.RomSetMemberCount > 0 ? entry.RomSetMemberCount : 1;
+            return $"Folder ({fileCount} files)";
+        }
+
+        if (entry.RomSetType == Data.Enums.RomSetType.CueBin)
+        {
+            var fileCount = entry.RomSetMemberCount > 0 ? entry.RomSetMemberCount : 2;
+            return $"CUE set ({fileCount} files)";
+        }
+
+        if (entry.RomSetType == Data.Enums.RomSetType.Archive)
+        {
+            return entry.ContainerType switch
+            {
+                ROMerator.Data.Enums.ContainerType.Zip => "CUE set in ZIP",
+                ROMerator.Data.Enums.ContainerType.SevenZip => "CUE set in 7z",
+                _ => "CUE set in archive"
+            };
+        }
+
         return entry.ContainerType switch
         {
             ROMerator.Data.Enums.ContainerType.Zip => entry.ArchiveEntryCount > 0

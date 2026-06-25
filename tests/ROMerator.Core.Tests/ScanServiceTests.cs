@@ -31,9 +31,18 @@ public class ScanServiceTests
             var platformRepository = new PlatformRepository(connectionFactory);
             var scanLocationRepository = new ScanLocationRepository(connectionFactory);
             var gameFileRepository = new GameFileRepository(connectionFactory);
+            var romSetRepository = new RomSetRepository(connectionFactory);
             var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
             var scanLocationService = new ScanLocationService(scanLocationRepository);
-            var scanService = new ScanService(platformService, scanLocationService, gameFileRepository);
+            var romSetGroupingService = new RomSetGroupingService(
+                scanLocationService,
+                gameFileRepository,
+                romSetRepository);
+            var scanService = new ScanService(
+                platformService,
+                scanLocationService,
+                gameFileRepository,
+                romSetGroupingService);
 
             var platform = platformService.CreatePlatform("Nintendo NES", "nes");
             scanLocationService.AddScanLocation(platform.Id, workspace);

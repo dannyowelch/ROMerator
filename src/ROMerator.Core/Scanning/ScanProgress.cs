@@ -5,6 +5,7 @@ public enum ScanPhase
     Starting,
     ScanningLocation,
     Hashing,
+    GroupingSets,
     Completed,
     Cancelled,
     Failed
@@ -27,6 +28,8 @@ public sealed class ScanProgress
     public int ArchiveEntriesFound { get; init; }
 
     public int FilesMarkedMissing { get; init; }
+
+    public int RomSetsGrouped { get; init; }
 
     public int Errors { get; init; }
 }

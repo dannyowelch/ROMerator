@@ -11,15 +11,18 @@ public sealed class ScanService : IScanService
     private readonly PlatformService _platformService;
     private readonly ScanLocationService _scanLocationService;
     private readonly IGameFileRepository _gameFileRepository;
+    private readonly RomSetGroupingService _romSetGroupingService;
 
     public ScanService(
         PlatformService platformService,
         ScanLocationService scanLocationService,
-        IGameFileRepository gameFileRepository)
+        IGameFileRepository gameFileRepository,
+        RomSetGroupingService romSetGroupingService)
     {
         _platformService = platformService;
         _scanLocationService = scanLocationService;
         _gameFileRepository = gameFileRepository;
+        _romSetGroupingService = romSetGroupingService;
     }
 
     public async Task<ScanResult> ScanPlatformAsync(
@@ -48,6 +51,9 @@ public sealed class ScanService : IScanService
             cancellationToken.ThrowIfCancellationRequested();
             await ScanLocationAsync(platformId, scanLocation, result, progress, cancellationToken);
         }
+
+        Report(progress, ScanPhase.GroupingSets, platform.Name, null, result);
+        result.RomSetsGrouped = await _romSetGroupingService.RebuildForPlatformAsync(platformId, cancellationToken);
 
         Report(progress, ScanPhase.Completed, platform.Name, null, result);
         return result.ToResult(wasCancelled: false);
@@ -247,6 +253,7 @@ public sealed class ScanService : IScanService
             FilesUpdated = result.FilesUpdated,
             ArchiveEntriesFound = result.ArchiveEntriesFound,
             FilesMarkedMissing = result.FilesMarkedMissing,
+            RomSetsGrouped = result.RomSetsGrouped,
             Errors = result.Errors
         });
     }
@@ -267,6 +274,8 @@ public sealed class ScanService : IScanService
 
         public int FilesMarkedMissing { get; set; }
 
+        public int RomSetsGrouped { get; set; }
+
         public int Errors { get; set; }
 
         public ScanResult ToResult(bool wasCancelled) => new()
@@ -277,6 +286,7 @@ public sealed class ScanService : IScanService
             FilesUnchanged = FilesUnchanged,
             ArchiveEntriesFound = ArchiveEntriesFound,
             FilesMarkedMissing = FilesMarkedMissing,
+            RomSetsGrouped = RomSetsGrouped,
             Errors = Errors,
             WasCancelled = wasCancelled
         };

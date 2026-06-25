@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Collection;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
@@ -18,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ScanLocationService _scanLocationService;
     private readonly IScanService _scanService;
     private readonly CollectionService _collectionService;
+    private readonly RomSetManagementService _romSetManagementService;
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private bool _suppressSlugUpdate;
@@ -29,6 +31,7 @@ public partial class MainViewModel : ObservableObject
         ScanLocationService scanLocationService,
         IScanService scanService,
         CollectionService collectionService,
+        RomSetManagementService romSetManagementService,
         IFolderPicker folderPicker,
         IBulkImportWizardLauncher bulkImportWizardLauncher)
     {
@@ -36,6 +39,7 @@ public partial class MainViewModel : ObservableObject
         _scanLocationService = scanLocationService;
         _scanService = scanService;
         _collectionService = collectionService;
+        _romSetManagementService = romSetManagementService;
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
     }
@@ -45,6 +49,10 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ScanLocationViewModel> ScanLocations { get; } = [];
 
     public ObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
+
+    public ObservableCollection<CollectionSetMemberViewModel> CollectionSetMembers { get; } = [];
+
+    private IReadOnlyList<long> _selectedCollectionFileIds = [];
 
     public IReadOnlyList<ScanLocationTierHint> TierHintOptions { get; } =
     [
@@ -108,6 +116,22 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private int _selectedPlatformTabIndex;
+
+    [ObservableProperty]
+    private CollectionEntryViewModel? _selectedCollectionEntry;
+
+    [ObservableProperty]
+    private CollectionSetMemberViewModel? _selectedCollectionSetMember;
+
+    [ObservableProperty]
+    private string _collectionSetDetailText = string.Empty;
+
+    public bool HasSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null;
+
+    public bool CanGroupSelectedFiles => EditorId != 0 && _selectedCollectionFileIds.Count >= 2;
+
+    public bool CanEditSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null
+        && SelectedCollectionEntry.SetType == RomSetType.Folder;
 
     public bool CanManageScanLocations => IsEditing && EditorId != 0 && !IsScanning;
 
@@ -383,7 +407,7 @@ public partial class MainViewModel : ObservableObject
             StatusMessage =
                 $"Scan complete for '{EditorName}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
                 $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
-                $"{result.FilesMarkedMissing} missing, {result.Errors} errors";
+                $"{result.RomSetsGrouped} ROM sets, {result.FilesMarkedMissing} missing, {result.Errors} errors";
             ScanStatusText = StatusMessage;
             RefreshCollection();
             SelectedPlatformTabIndex = 1;
@@ -422,6 +446,7 @@ public partial class MainViewModel : ObservableObject
             ScanPhase.Starting => "Starting scan...",
             ScanPhase.ScanningLocation => $"Scanning {progress.ScanLocationPath}",
             ScanPhase.Hashing => progress.CurrentPath ?? "Hashing files...",
+            ScanPhase.GroupingSets => "Grouping CUE/BIN and CUE/ISO sets...",
             ScanPhase.Completed => "Finalizing scan...",
             _ => "Scanning..."
         };
@@ -488,6 +513,7 @@ public partial class MainViewModel : ObservableObject
         _suppressSlugUpdate = false;
         LoadScanLocations(platformId);
         RefreshCollection();
+        NotifyScanCommandStates();
         StatusMessage = $"Editing '{platform.Name}'";
     }
 
@@ -495,10 +521,15 @@ public partial class MainViewModel : ObservableObject
     private void RefreshCollection()
     {
         CollectionEntries.Clear();
-        CollectionSummaryText = string.Empty;
+        CollectionSetMembers.Clear();
+        CollectionSetDetailText = string.Empty;
+        SelectedCollectionEntry = null;
+        SelectedCollectionSetMember = null;
+        _selectedCollectionFileIds = [];
 
         if (EditorId == 0)
         {
+            CollectionSummaryText = string.Empty;
             return;
         }
 
@@ -521,6 +552,144 @@ public partial class MainViewModel : ObservableObject
 
     private bool CanRefreshCollection() => EditorId != 0;
 
+    public void UpdateCollectionSelection(
+        CollectionEntryViewModel? primarySelection,
+        IReadOnlyList<long> selectedFileIds)
+    {
+        SelectedCollectionEntry = primarySelection;
+        _selectedCollectionFileIds = selectedFileIds;
+        SelectedCollectionSetMember = null;
+        CollectionSetMembers.Clear();
+        CollectionSetDetailText = string.Empty;
+
+        OnPropertyChanged(nameof(CanGroupSelectedFiles));
+        OnPropertyChanged(nameof(HasSelectedRomSet));
+        OnPropertyChanged(nameof(CanEditSelectedRomSet));
+        GroupSelectedFilesCommand.NotifyCanExecuteChanged();
+        DissolveSelectedSetCommand.NotifyCanExecuteChanged();
+        RemoveMemberFromSetCommand.NotifyCanExecuteChanged();
+        LockSelectedSetCommand.NotifyCanExecuteChanged();
+
+        if (primarySelection?.RomSetId is not long setId)
+        {
+            return;
+        }
+
+        foreach (var member in _collectionService.GetSetMembers(setId))
+        {
+            CollectionSetMembers.Add(new CollectionSetMemberViewModel
+            {
+                FileId = member.FileId,
+                Filename = member.Filename,
+                AbsolutePath = member.AbsolutePath,
+                Role = member.Role
+            });
+        }
+
+        var sourceLabel = primarySelection.RomSetSource == RomSetSource.Manual ? "Manual" : "Auto";
+        CollectionSetDetailText = $"{primarySelection.GameTitle} — {CollectionSetMembers.Count} file(s) ({sourceLabel} group)";
+    }
+
+    partial void OnSelectedCollectionSetMemberChanged(CollectionSetMemberViewModel? value)
+    {
+        RemoveMemberFromSetCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanGroupSelectedFiles))]
+    private void GroupSelectedFiles()
+    {
+        try
+        {
+            _romSetManagementService.CreateManualFolderSet(EditorId, _selectedCollectionFileIds);
+            RefreshCollection();
+            StatusMessage = $"Grouped {_selectedCollectionFileIds.Count} file(s) into a folder set.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Group Files", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditSelectedRomSet))]
+    private void DissolveSelectedSet()
+    {
+        if (SelectedCollectionEntry?.RomSetId is not long setId)
+        {
+            return;
+        }
+
+        var result = MessageBox.Show(
+            "Dissolve this group and show each file separately?",
+            "Dissolve Group",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _romSetManagementService.DissolveSet(setId);
+            RefreshCollection();
+            StatusMessage = "Group dissolved.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Dissolve Group", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveSelectedMember))]
+    private void RemoveMemberFromSet()
+    {
+        if (SelectedCollectionEntry?.RomSetId is not long setId
+            || SelectedCollectionSetMember is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _romSetManagementService.RemoveFileFromSet(setId, SelectedCollectionSetMember.FileId);
+            RefreshCollection();
+            StatusMessage = $"Removed '{SelectedCollectionSetMember.Filename}' from the group.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Remove From Group", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private bool CanRemoveSelectedMember() =>
+        CanEditSelectedRomSet && SelectedCollectionSetMember is not null;
+
+    [RelayCommand(CanExecute = nameof(CanLockSelectedSet))]
+    private void LockSelectedSet()
+    {
+        if (SelectedCollectionEntry?.RomSetId is not long setId)
+        {
+            return;
+        }
+
+        try
+        {
+            _romSetManagementService.ConvertSetToManual(setId);
+            RefreshCollection();
+            StatusMessage = "Group locked as manual and will persist across scans.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Lock Group", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private bool CanLockSelectedSet() =>
+        SelectedCollectionEntry?.RomSetId is not null
+        && SelectedCollectionEntry.SetType == RomSetType.Folder
+        && SelectedCollectionEntry.RomSetSource != RomSetSource.Manual;
+
     private void LoadScanLocations(long platformId)
     {
         _suppressScanLocationUpdate = true;
@@ -533,6 +702,7 @@ public partial class MainViewModel : ObservableObject
 
         SelectedScanLocation = null;
         _suppressScanLocationUpdate = false;
+        NotifyScanCommandStates();
     }
 
     private void ClearScanLocations()
@@ -610,6 +780,11 @@ public partial class MainViewModel : ObservableObject
         EditorArchivePath = string.Empty;
         ClearScanLocations();
         CollectionEntries.Clear();
+        CollectionSetMembers.Clear();
+        CollectionSetDetailText = string.Empty;
+        SelectedCollectionEntry = null;
+        SelectedCollectionSetMember = null;
+        _selectedCollectionFileIds = [];
         CollectionSummaryText = string.Empty;
     }
 }

@@ -1,6 +1,8 @@
 ﻿using System.Windows;
+using System.Windows.Controls;
 using ROMerator.Core.Collection;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
@@ -24,12 +26,22 @@ public partial class MainWindow : Window
         var platformRepository = new PlatformRepository(connectionFactory);
         var scanLocationRepository = new ScanLocationRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
+        var romSetRepository = new RomSetRepository(connectionFactory);
         var platformSeeder = new PlatformSeeder(platformRepository);
         var platformService = new PlatformService(platformRepository, platformSeeder);
         var scanLocationService = new ScanLocationService(scanLocationRepository);
         var bulkImportService = new BulkScanFolderImportService(platformService, scanLocationService);
-        var scanService = new ScanService(platformService, scanLocationService, gameFileRepository);
-        var collectionService = new CollectionService(gameFileRepository);
+        var romSetGroupingService = new RomSetGroupingService(
+            scanLocationService,
+            gameFileRepository,
+            romSetRepository);
+        var scanService = new ScanService(
+            platformService,
+            scanLocationService,
+            gameFileRepository,
+            romSetGroupingService);
+        var collectionService = new CollectionService(gameFileRepository, romSetRepository);
+        var romSetManagementService = new RomSetManagementService(romSetRepository, gameFileRepository);
         var folderPicker = new WindowsFolderPicker();
         platformService.EnsureDefaultPlatformsSeeded();
 
@@ -38,11 +50,32 @@ public partial class MainWindow : Window
             scanLocationService,
             scanService,
             collectionService,
+            romSetManagementService,
             folderPicker,
             new BulkImportWizardLauncher(bulkImportService, platformService, folderPicker));
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadPlatforms();
 
         DataContext = viewModel;
+    }
+
+    private void CollectionDataGrid_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel || sender is not DataGrid dataGrid)
+        {
+            return;
+        }
+
+        var selectedEntries = dataGrid.SelectedItems
+            .OfType<CollectionEntryViewModel>()
+            .ToList();
+
+        var primarySelection = dataGrid.SelectedItem as CollectionEntryViewModel;
+        var selectedFileIds = selectedEntries
+            .Select(entry => entry.FileId)
+            .Distinct()
+            .ToList();
+
+        viewModel.UpdateCollectionSelection(primarySelection, selectedFileIds);
     }
 }

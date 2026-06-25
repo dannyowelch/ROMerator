@@ -5,7 +5,7 @@ namespace ROMerator.Data;
 
 public static class DatabaseInitializer
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 3;
 
     public static void Initialize(string databasePath)
     {
@@ -28,23 +28,25 @@ public static class DatabaseInitializer
         versionCommand.ExecuteNonQuery();
 
         var appliedVersion = GetAppliedVersion(connection);
-        if (appliedVersion >= CurrentSchemaVersion)
+        if (appliedVersion < 1)
         {
+            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.initial.sql"));
+            SetSchemaVersion(connection, CurrentSchemaVersion);
             return;
         }
 
-        var schemaSql = LoadSchemaScript();
-        using var schemaCommand = connection.CreateCommand();
-        schemaCommand.CommandText = schemaSql;
-        schemaCommand.ExecuteNonQuery();
+        if (appliedVersion < 2)
+        {
+            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v2.sql"));
+            SetSchemaVersion(connection, 2);
+            appliedVersion = 2;
+        }
 
-        using var insertVersion = connection.CreateCommand();
-        insertVersion.CommandText = """
-            INSERT OR REPLACE INTO schema_version (version, applied_at)
-            VALUES ($version, datetime('now'));
-            """;
-        insertVersion.Parameters.AddWithValue("$version", CurrentSchemaVersion);
-        insertVersion.ExecuteNonQuery();
+        if (appliedVersion < 3)
+        {
+            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v3.sql"));
+            SetSchemaVersion(connection, 3);
+        }
     }
 
     private static int GetAppliedVersion(SqliteConnection connection)
@@ -55,10 +57,27 @@ public static class DatabaseInitializer
         return Convert.ToInt32(result);
     }
 
-    private static string LoadSchemaScript()
+    private static void ApplyScript(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static void SetSchemaVersion(SqliteConnection connection, int version)
+    {
+        using var insertVersion = connection.CreateCommand();
+        insertVersion.CommandText = """
+            INSERT OR REPLACE INTO schema_version (version, applied_at)
+            VALUES ($version, datetime('now'));
+            """;
+        insertVersion.Parameters.AddWithValue("$version", version);
+        insertVersion.ExecuteNonQuery();
+    }
+
+    private static string LoadEmbeddedScript(string resourceName)
     {
         var assembly = Assembly.GetExecutingAssembly();
-        const string resourceName = "ROMerator.Data.Schema.initial.sql";
 
         using var stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Embedded resource not found: {resourceName}");

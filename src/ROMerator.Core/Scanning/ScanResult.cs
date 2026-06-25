@@ -14,6 +14,8 @@ public sealed class ScanResult
 
     public int FilesMarkedMissing { get; init; }
 
+    public int RomSetsGrouped { get; init; }
+
     public int Errors { get; init; }
 
     public bool WasCancelled { get; init; }

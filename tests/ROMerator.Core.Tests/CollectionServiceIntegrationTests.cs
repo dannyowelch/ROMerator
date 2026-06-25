@@ -20,9 +20,12 @@ public class CollectionServiceIntegrationTests
             return;
         }
 
+        DatabaseInitializer.Initialize(databasePath);
+
         var connectionFactory = new SqliteConnectionFactory(databasePath);
         var gameFileRepository = new GameFileRepository(connectionFactory);
-        var collectionService = new CollectionService(gameFileRepository);
+        var romSetRepository = new RomSetRepository(connectionFactory);
+        var collectionService = new CollectionService(gameFileRepository, romSetRepository);
 
         using var connection = connectionFactory.CreateConnection();
         connection.Open();

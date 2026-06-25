@@ -258,6 +258,8 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="160" />
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Grid.Row="0"
@@ -303,8 +305,12 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
 
-                                <DataGrid Grid.Row="3"
+                                <DataGrid x:Name="CollectionDataGrid"
+                                          Grid.Row="3"
                                           ItemsSource="{Binding CollectionEntries}"
+                                          SelectedItem="{Binding SelectedCollectionEntry}"
+                                          SelectionChanged="CollectionDataGrid_OnSelectionChanged"
+                                          SelectionMode="Extended"
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True"
                                           CanUserAddRows="False"
@@ -350,6 +356,51 @@
                                         <DataGridTextColumn Header="SHA-1"
                                                             Binding="{Binding Sha1Display}"
                                                             Width="220" />
+                                        <DataGridTextColumn Header="Path"
+                                                            Binding="{Binding AbsolutePath}"
+                                                            Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <DockPanel Grid.Row="4" Margin="0,8,0,8">
+                                    <StackPanel DockPanel.Dock="Right"
+                                                Orientation="Horizontal">
+                                        <Button Content="Group Selected"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding GroupSelectedFilesCommand}" />
+                                        <Button Content="Lock Group"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding LockSelectedSetCommand}" />
+                                        <Button Content="Dissolve Group"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding DissolveSelectedSetCommand}" />
+                                        <Button Content="Remove Member"
+                                                Style="{StaticResource ActionButton}"
+                                                Command="{Binding RemoveMemberFromSetCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding CollectionSetDetailText}"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource Brush.Subtext}" />
+                                </DockPanel>
+
+                                <DataGrid Grid.Row="5"
+                                          ItemsSource="{Binding CollectionSetMembers}"
+                                          SelectedItem="{Binding SelectedCollectionSetMember}"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          HeadersVisibility="Column">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Filename"
+                                                            Binding="{Binding Filename}"
+                                                            Width="220" />
+                                        <DataGridTextColumn Header="Role"
+                                                            Binding="{Binding Role}"
+                                                            Width="80" />
                                         <DataGridTextColumn Header="Path"
                                                             Binding="{Binding AbsolutePath}"
                                                             Width="*" />

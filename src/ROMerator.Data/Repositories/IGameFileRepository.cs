@@ -55,4 +55,6 @@ public interface IGameFileRepository
     int MarkMissing(long platformId, long scanLocationId, IReadOnlySet<string> activePaths);
 
     IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false);
+
+    IReadOnlyList<ArchiveEntry> GetArchiveEntries(long containerFileId);
 }

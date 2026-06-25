@@ -74,6 +74,9 @@ CREATE TABLE IF NOT EXISTS rom_sets (
     platform_id         INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
     set_type            TEXT NOT NULL DEFAULT 'single',
     primary_file_id     INTEGER REFERENCES files(id) ON DELETE SET NULL,
+    display_title       TEXT NOT NULL DEFAULT '',
+    folder_path         TEXT,
+    source              TEXT NOT NULL DEFAULT 'auto',
     dat_entry_id        INTEGER REFERENCES dat_entries(id) ON DELETE SET NULL,
     created_at          TEXT NOT NULL DEFAULT (datetime('now'))
 );

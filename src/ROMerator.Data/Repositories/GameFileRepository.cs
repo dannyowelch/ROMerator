@@ -191,6 +191,37 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return results;
     }
 
+    public IReadOnlyList<ArchiveEntry> GetArchiveEntries(long containerFileId)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, container_file_id, inner_path, size, sha1
+            FROM archive_entries
+            WHERE container_file_id = $containerFileId
+            ORDER BY inner_path COLLATE NOCASE;
+            """;
+        command.Parameters.AddWithValue("$containerFileId", containerFileId);
+
+        var entries = new List<ArchiveEntry>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            entries.Add(new ArchiveEntry
+            {
+                Id = reader.GetInt64(0),
+                ContainerFileId = reader.GetInt64(1),
+                InnerPath = reader.GetString(2),
+                Size = reader.GetInt64(3),
+                Sha1 = reader.IsDBNull(4) ? null : reader.GetString(4)
+            });
+        }
+
+        return entries;
+    }
+
     private long Insert(GameFileUpsert file)
     {
         using var connection = connectionFactory.CreateConnection();
