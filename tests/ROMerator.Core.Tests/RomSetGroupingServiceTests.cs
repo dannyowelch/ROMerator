@@ -1,24 +1,16 @@
 using System.IO.Compression;
 using System.Text;
-using Microsoft.Data.Sqlite;
-using ROMerator.Core.Collection;
-using ROMerator.Core.Options;
-using ROMerator.Core.Platforms;
 using ROMerator.Core.Scanning;
-using ROMerator.Core.ScanLocations;
-using ROMerator.Data;
 using ROMerator.Data.Enums;
-using ROMerator.Data.Repositories;
-using ROMerator.Data.Seeding;
 
 namespace ROMerator.Core.Tests;
 
 public class RomSetGroupingServiceTests
 {
     [Fact]
-    public async Task RebuildForPlatformAsync_groups_loose_cue_and_bin_in_subfolder()
+    public async Task ScanPlatformAsync_groups_loose_cue_and_bin_in_subfolder()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = CreateWorkspace();
 
         var gameFolder = Path.Combine(workspace, "Panzer Dragoon (USA)");
@@ -35,9 +27,9 @@ public class RomSetGroupingServiceTests
 
         try
         {
-            var services = CreateServices(databasePath);
+            var services = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = services.PlatformService.CreatePlatform("Sega Saturn", "saturn");
-            services.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(services.CollectionService, platform.Id, workspace);
             await services.ScanService.ScanPlatformAsync(platform.Id);
 
             var romSets = services.RomSetRepository.GetByPlatformId(platform.Id);
@@ -46,21 +38,21 @@ public class RomSetGroupingServiceTests
             Assert.Equal("Panzer Dragoon (USA)", romSets[0].DisplayTitle);
             Assert.Equal(2, romSets[0].Members.Count);
 
-            var collection = services.CollectionService.GetPlatformCollection(platform.Id);
-            Assert.Single(collection);
-            Assert.Equal("Panzer Dragoon (USA)", collection[0].GameTitle);
-            Assert.Equal(RomSetType.Folder, collection[0].RomSetType);
+            var library = services.LibraryService.GetPlatformLibrary(platform.Id);
+            Assert.Single(library);
+            Assert.Equal("Panzer Dragoon (USA)", library[0].GameTitle);
+            Assert.Equal(RomSetType.Folder, library[0].RomSetType);
         }
         finally
         {
-            Cleanup(databasePath, workspace);
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
-    public async Task RebuildForPlatformAsync_groups_cue_and_iso_inside_zip()
+    public async Task ScanPlatformAsync_groups_cue_and_iso_inside_zip()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = CreateWorkspace();
 
         const string cueContent = """
@@ -78,9 +70,9 @@ public class RomSetGroupingServiceTests
 
         try
         {
-            var services = CreateServices(databasePath);
+            var services = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = services.PlatformService.CreatePlatform("Sega Saturn", "saturn");
-            services.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(services.CollectionService, platform.Id, workspace);
             await services.ScanService.ScanPlatformAsync(platform.Id);
 
             var romSets = services.RomSetRepository.GetByPlatformId(platform.Id);
@@ -88,45 +80,15 @@ public class RomSetGroupingServiceTests
             Assert.Equal(RomSetType.Archive, romSets[0].SetType);
             Assert.Equal("Panzer Dragoon (USA)", romSets[0].DisplayTitle);
 
-            var collection = services.CollectionService.GetPlatformCollection(platform.Id);
-            Assert.Single(collection);
-            Assert.Equal("Panzer Dragoon (USA)", collection[0].GameTitle);
-            Assert.Equal(RomSetType.Archive, collection[0].RomSetType);
+            var library = services.LibraryService.GetPlatformLibrary(platform.Id);
+            Assert.Single(library);
+            Assert.Equal("Panzer Dragoon (USA)", library[0].GameTitle);
+            Assert.Equal(RomSetType.Archive, library[0].RomSetType);
         }
         finally
         {
-            Cleanup(databasePath, workspace);
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
-    }
-
-    private static TestServices CreateServices(string databasePath)
-    {
-        var connectionFactory = new SqliteConnectionFactory(databasePath);
-        var platformRepository = new PlatformRepository(connectionFactory);
-        var scanLocationRepository = new ScanLocationRepository(connectionFactory);
-        var gameFileRepository = new GameFileRepository(connectionFactory);
-        var romSetRepository = new RomSetRepository(connectionFactory);
-        var globalOptionsService = new GlobalOptionsService(new GlobalOptionsRepository(connectionFactory));
-        var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-        var scanLocationService = new ScanLocationService(scanLocationRepository);
-        var romSetGroupingService = new RomSetGroupingService(
-            scanLocationService,
-            gameFileRepository,
-            romSetRepository);
-        var scanService = new ScanService(
-            platformService,
-            scanLocationService,
-            gameFileRepository,
-            romSetGroupingService,
-            globalOptionsService);
-        var collectionService = new CollectionService(gameFileRepository, romSetRepository);
-
-        return new TestServices(
-            platformService,
-            scanLocationService,
-            scanService,
-            romSetRepository,
-            collectionService);
     }
 
     private static byte[] CreateZip(params (string Name, byte[] Content)[] entries)
@@ -151,33 +113,4 @@ public class RomSetGroupingServiceTests
         Directory.CreateDirectory(workspace);
         return workspace;
     }
-
-    private static string CreateTempDatabasePath()
-    {
-        var databasePath = Path.Combine(Path.GetTempPath(), $"romerator-test-{Guid.NewGuid():N}.db");
-        DatabaseInitializer.Initialize(databasePath);
-        return databasePath;
-    }
-
-    private static void Cleanup(string databasePath, string workspace)
-    {
-        SqliteConnection.ClearAllPools();
-
-        if (File.Exists(databasePath))
-        {
-            File.Delete(databasePath);
-        }
-
-        if (Directory.Exists(workspace))
-        {
-            Directory.Delete(workspace, recursive: true);
-        }
-    }
-
-    private sealed record TestServices(
-        PlatformService PlatformService,
-        ScanLocationService ScanLocationService,
-        ScanService ScanService,
-        RomSetRepository RomSetRepository,
-        CollectionService CollectionService);
 }

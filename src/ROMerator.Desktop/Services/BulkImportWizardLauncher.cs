@@ -1,6 +1,6 @@
 using System.Windows;
 using ROMerator.Core.Platforms;
-using ROMerator.Core.ScanLocations;
+using ROMerator.Core.RomCollections;
 using ROMerator.Desktop.ViewModels;
 using ROMerator.Desktop.Views;
 
@@ -8,12 +8,12 @@ namespace ROMerator.Desktop.Services;
 
 public sealed class BulkImportWizardLauncher : IBulkImportWizardLauncher
 {
-    private readonly BulkScanFolderImportService _importService;
+    private readonly RomCollectionImportService _importService;
     private readonly PlatformService _platformService;
     private readonly IFolderPicker _folderPicker;
 
     public BulkImportWizardLauncher(
-        BulkScanFolderImportService importService,
+        RomCollectionImportService importService,
         PlatformService platformService,
         IFolderPicker folderPicker)
     {
@@ -22,7 +22,7 @@ public sealed class BulkImportWizardLauncher : IBulkImportWizardLauncher
         _folderPicker = folderPicker;
     }
 
-    public BulkScanFolderImportResult? Launch(Window owner)
+    public RomCollectionImportResult? Launch(Window owner)
     {
         var viewModel = new BulkImportWizardViewModel(_importService, _platformService, _folderPicker);
         var window = new BulkImportWizardWindow(viewModel)

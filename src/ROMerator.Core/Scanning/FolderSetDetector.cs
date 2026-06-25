@@ -1,10 +1,11 @@
+using ROMerator.Core.RomCollections;
 using ROMerator.Data.Entities;
 using ROMerator.Data.Repositories;
 
 namespace ROMerator.Core.Scanning;
 
 public sealed record FolderSetCandidate(
-    string FolderPath,
+    string FolderRelativePath,
     string DisplayTitle,
     GameFile PrimaryFile,
     IReadOnlyList<GameFile> MemberFiles);
@@ -12,8 +13,9 @@ public sealed record FolderSetCandidate(
 public static class FolderSetDetector
 {
     public static IReadOnlyList<FolderSetCandidate> Detect(
+        RomCollection collection,
         IReadOnlyList<PlatformGameFile> platformFiles,
-        IReadOnlyDictionary<long, string> scanLocationPaths,
+        IReadOnlyDictionary<long, string> folderRoots,
         ISet<long> excludedFileIds)
     {
         var candidates = new List<FolderSetCandidate>();
@@ -24,13 +26,14 @@ public static class FolderSetDetector
             .ToList();
 
         var groups = looseFiles.GroupBy(item => (
-            ScanLocationId: item.File.ScanLocationId,
-            ParentDirectory: Path.GetDirectoryName(item.File.AbsolutePath) ?? string.Empty));
+            FolderId: item.File.CollectionPlatformFolderId,
+            ParentDirectory: Path.GetDirectoryName(
+                CollectionPathResolver.ResolveAbsolutePath(collection.RootPath, item.File.RelativePath))
+                ?? string.Empty));
 
         foreach (var group in groups)
         {
-            if (group.Key.ScanLocationId is not long scanLocationId
-                || !scanLocationPaths.TryGetValue(scanLocationId, out var scanRoot))
+            if (!folderRoots.TryGetValue(group.Key.FolderId, out var scanRoot))
             {
                 continue;
             }
@@ -46,8 +49,9 @@ public static class FolderSetDetector
                 continue;
             }
 
-            var folderPath = Path.GetFullPath(group.Key.ParentDirectory);
-            var displayTitle = Path.GetFileName(folderPath.TrimEnd(
+            var folderAbsolutePath = Path.GetFullPath(group.Key.ParentDirectory);
+            var folderRelativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, folderAbsolutePath);
+            var displayTitle = Path.GetFileName(folderAbsolutePath.TrimEnd(
                 Path.DirectorySeparatorChar,
                 Path.AltDirectorySeparatorChar));
 
@@ -57,7 +61,7 @@ public static class FolderSetDetector
             }
 
             candidates.Add(new FolderSetCandidate(
-                folderPath,
+                folderRelativePath,
                 displayTitle,
                 PickPrimaryFile(memberFiles),
                 memberFiles));

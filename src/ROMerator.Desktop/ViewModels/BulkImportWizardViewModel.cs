@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Desktop.Services;
 
@@ -10,12 +12,12 @@ namespace ROMerator.Desktop.ViewModels;
 
 public partial class BulkImportWizardViewModel : ObservableObject
 {
-    private readonly BulkScanFolderImportService _importService;
+    private readonly RomCollectionImportService _importService;
     private readonly PlatformService _platformService;
     private readonly IFolderPicker _folderPicker;
 
     public BulkImportWizardViewModel(
-        BulkScanFolderImportService importService,
+        RomCollectionImportService importService,
         PlatformService platformService,
         IFolderPicker folderPicker)
     {
@@ -29,13 +31,16 @@ public partial class BulkImportWizardViewModel : ObservableObject
 
     public ObservableCollection<PlatformPickerItem> PlatformOptions { get; } = [];
 
-    public BulkScanFolderImportResult? Result { get; private set; }
+    public RomCollectionImportResult? Result { get; private set; }
 
     [ObservableProperty]
     private string _rootPath = string.Empty;
 
     [ObservableProperty]
-    private string _location = string.Empty;
+    private string _collectionName = string.Empty;
+
+    [ObservableProperty]
+    private string _description = string.Empty;
 
     [ObservableProperty]
     private string _summaryText = "Browse to a folder containing platform subfolders.";
@@ -53,6 +58,11 @@ public partial class BulkImportWizardViewModel : ObservableObject
         }
 
         RootPath = selected;
+        if (string.IsNullOrWhiteSpace(CollectionName))
+        {
+            CollectionName = Path.GetFileName(selected.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+
         LoadPreview();
     }
 
@@ -70,7 +80,11 @@ public partial class BulkImportWizardViewModel : ObservableObject
                 })
                 .ToList();
 
-            Result = _importService.Apply(requests, Location);
+            var name = string.IsNullOrWhiteSpace(CollectionName)
+                ? Path.GetFileName(RootPath)
+                : CollectionName.Trim();
+
+            Result = _importService.Apply(name, RootPath, requests, Description);
             StatusMessage = BuildResultMessage(Result);
             window.DialogResult = true;
             window.Close();
@@ -78,7 +92,7 @@ public partial class BulkImportWizardViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Import Scan Folders", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Import Collection", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -90,7 +104,8 @@ public partial class BulkImportWizardViewModel : ObservableObject
     }
 
     private bool CanImport() =>
-        Rows.Any(row => row.IsIncluded && row.SelectedPlatform?.PlatformId is not null);
+        !string.IsNullOrWhiteSpace(RootPath)
+        && Rows.Any(row => row.IsIncluded && row.SelectedPlatform?.PlatformId is not null);
 
     private void LoadPreview()
     {
@@ -125,7 +140,7 @@ public partial class BulkImportWizardViewModel : ObservableObject
         {
             SummaryText = "Could not read the selected folder.";
             StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Import Scan Folders", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Import Collection", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -155,6 +170,8 @@ public partial class BulkImportWizardViewModel : ObservableObject
 
     partial void OnRootPathChanged(string value) => ImportCommand.NotifyCanExecuteChanged();
 
+    partial void OnCollectionNameChanged(string value) => ImportCommand.NotifyCanExecuteChanged();
+
     internal void OnRowChanged()
     {
         UpdateSummary();
@@ -176,9 +193,9 @@ public partial class BulkImportWizardViewModel : ObservableObject
         return status;
     }
 
-    private static string BuildResultMessage(BulkScanFolderImportResult result)
+    private static string BuildResultMessage(RomCollectionImportResult result)
     {
-        var message = $"Added {result.AddedCount} scan folder(s).";
+        var message = $"Added {result.AddedCount} platform folder(s) to the collection.";
         if (result.SkippedDuplicateCount > 0)
         {
             message += $" Skipped {result.SkippedDuplicateCount} duplicate(s).";

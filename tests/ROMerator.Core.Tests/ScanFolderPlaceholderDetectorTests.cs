@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Repositories;
@@ -81,10 +82,11 @@ public class ScanFolderPlaceholderDetectorTests
 
             var connectionFactory = new SqliteConnectionFactory(databasePath);
             var platformRepository = new PlatformRepository(connectionFactory);
-            var scanLocationRepository = new ScanLocationRepository(connectionFactory);
+            var romCollectionRepository = new RomCollectionRepository(connectionFactory);
+            var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
             var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-            var scanLocationService = new ScanLocationService(scanLocationRepository);
-            var importService = new BulkScanFolderImportService(platformService, scanLocationService);
+            var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+            var importService = new RomCollectionImportService(platformService, collectionService);
 
             platformService.CreatePlatform("Nintendo NES", "nes");
             platformService.CreatePlatform("Sega Genesis", "genesis");

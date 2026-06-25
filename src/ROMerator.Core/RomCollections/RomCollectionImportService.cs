@@ -1,19 +1,19 @@
 using ROMerator.Core.Platforms;
-using ROMerator.Data.Entities;
+using ROMerator.Core.ScanLocations;
 
-namespace ROMerator.Core.ScanLocations;
+namespace ROMerator.Core.RomCollections;
 
-public sealed class BulkScanFolderImportService
+public sealed class RomCollectionImportService
 {
     private readonly PlatformService _platformService;
-    private readonly ScanLocationService _scanLocationService;
+    private readonly RomCollectionService _collectionService;
 
-    public BulkScanFolderImportService(
+    public RomCollectionImportService(
         PlatformService platformService,
-        ScanLocationService scanLocationService)
+        RomCollectionService collectionService)
     {
         _platformService = platformService;
-        _scanLocationService = scanLocationService;
+        _collectionService = collectionService;
     }
 
     public IReadOnlyList<ScanFolderImportPreviewItem> BuildPreview(string rootPath)
@@ -23,7 +23,7 @@ public sealed class BulkScanFolderImportService
             throw new ArgumentException("Root folder path is required.", nameof(rootPath));
         }
 
-        var normalizedRoot = NormalizeRootPath(rootPath);
+        var normalizedRoot = CollectionPathResolver.NormalizeRootPath(rootPath);
         if (!Directory.Exists(normalizedRoot))
         {
             throw new DirectoryNotFoundException($"Folder not found: {normalizedRoot}");
@@ -55,10 +55,15 @@ public sealed class BulkScanFolderImportService
         return previewItems;
     }
 
-    public BulkScanFolderImportResult Apply(
+    public RomCollectionImportResult Apply(
+        string collectionName,
+        string rootPath,
         IReadOnlyList<ScanFolderImportRequestItem> items,
-        string? locationDescription = null)
+        string? description = null)
     {
+        var normalizedRoot = CollectionPathResolver.NormalizeRootPath(rootPath);
+        var collection = _collectionService.CreateCollection(collectionName, normalizedRoot, description);
+
         var addedCount = 0;
         var skippedDuplicateCount = 0;
         var skippedCount = 0;
@@ -74,10 +79,9 @@ public sealed class BulkScanFolderImportService
 
             try
             {
-                _scanLocationService.AddScanLocation(
-                    item.PlatformId.Value,
-                    item.FolderPath,
-                    locationDescription);
+                var relativeFolder = CollectionPathResolver.NormalizeRelativePath(
+                    Path.GetFileName(item.FolderPath));
+                _collectionService.AddPlatformFolder(collection.Id, item.PlatformId.Value, relativeFolder);
                 addedCount++;
             }
             catch (InvalidOperationException ex)
@@ -91,29 +95,19 @@ public sealed class BulkScanFolderImportService
             }
         }
 
-        return new BulkScanFolderImportResult(
-            addedCount,
-            skippedDuplicateCount,
-            skippedCount,
-            errors);
+        return new RomCollectionImportResult(collection.Id, addedCount, skippedDuplicateCount, skippedCount, errors);
     }
 
     public static IReadOnlyList<string> DiscoverSubfolders(string rootPath) =>
         Directory.EnumerateDirectories(rootPath)
             .OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
-            .Select(NormalizeRootPath)
+            .Select(path => CollectionPathResolver.NormalizeRootPath(path))
             .ToList();
-
-    private static string NormalizeRootPath(string path)
-    {
-        var trimmed = path.Trim();
-        try
-        {
-            return Path.GetFullPath(trimmed);
-        }
-        catch
-        {
-            return trimmed;
-        }
-    }
 }
+
+public sealed record RomCollectionImportResult(
+    long CollectionId,
+    int AddedCount,
+    int SkippedDuplicateCount,
+    int SkippedCount,
+    IReadOnlyList<string> Errors);

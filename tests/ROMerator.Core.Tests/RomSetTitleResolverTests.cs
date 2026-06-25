@@ -11,15 +11,17 @@ public class RomSetTitleResolverTests
         var cueFile = new GameFile
         {
             Id = 1,
+            CollectionId = 1,
             PlatformId = 1,
-            AbsolutePath = @"D:\ScanRoot\Panzer Dragoon (USA)\Panzer Dragoon.cue",
+            CollectionPlatformFolderId = 1,
+            RelativePath = "Panzer Dragoon (USA)/Panzer Dragoon.cue",
             Filename = "Panzer Dragoon.cue",
             Extension = ".cue",
             Size = 100,
             MtimeUtc = DateTime.UtcNow
         };
 
-        var title = RomSetTitleResolver.ResolveLooseCueSet(cueFile, @"D:\ScanRoot");
+        var title = RomSetTitleResolver.ResolveLooseCueSet(cueFile, @"D:\ScanRoot", @"D:\ScanRoot");
 
         Assert.Equal("Panzer Dragoon (USA)", title);
     }
@@ -30,15 +32,17 @@ public class RomSetTitleResolverTests
         var cueFile = new GameFile
         {
             Id = 1,
+            CollectionId = 1,
             PlatformId = 1,
-            AbsolutePath = @"D:\ScanRoot\Panzer Dragoon.cue",
+            CollectionPlatformFolderId = 1,
+            RelativePath = "Panzer Dragoon.cue",
             Filename = "Panzer Dragoon.cue",
             Extension = ".cue",
             Size = 100,
             MtimeUtc = DateTime.UtcNow
         };
 
-        var title = RomSetTitleResolver.ResolveLooseCueSet(cueFile, @"D:\ScanRoot");
+        var title = RomSetTitleResolver.ResolveLooseCueSet(cueFile, @"D:\ScanRoot", @"D:\ScanRoot");
 
         Assert.Equal("Panzer Dragoon", title);
     }

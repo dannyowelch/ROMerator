@@ -1,3 +1,4 @@
+using ROMerator.Core.RomCollections;
 using ROMerator.Data.Enums;
 using ROMerator.Data.Repositories;
 
@@ -26,22 +27,24 @@ public sealed class RomSetManagementService
             throw new InvalidOperationException("Select at least one file to group.");
         }
 
-        var files = ResolveFiles(platformId, fileIds);
+        var filesWithContext = ResolveFiles(platformId, fileIds);
+        var files = filesWithContext.Select(item => item.File).ToList();
         EnsureFilesAreLoose(files);
         EnsureFilesNotInManualSet(platformId, fileIds);
+        EnsureSameCollection(files);
 
-        var folderPath = ResolveCommonFolderPath(files);
+        var folderPath = ResolveCommonFolderRelativePath(filesWithContext);
         var title = displayTitle?.Trim();
         if (string.IsNullOrWhiteSpace(title))
         {
             title = !string.IsNullOrWhiteSpace(folderPath)
-                ? Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                ? Path.GetFileName(folderPath.TrimEnd('/'))
                 : files[0].Filename;
         }
 
         var primary = Scanning.FolderSetDetector.PickPrimaryFile(files);
         var upsert = BuildFolderUpsert(primary, files, title!, folderPath, RomSetSource.Manual);
-        return _romSetRepository.CreateSet(platformId, upsert);
+        return _romSetRepository.CreateSet(files[0].CollectionId, platformId, upsert);
     }
 
     public void AddFilesToSet(long setId, IReadOnlyList<long> fileIds)
@@ -60,15 +63,16 @@ public sealed class RomSetManagementService
         }
 
         var existingMemberIds = romSet.Members.Select(member => member.FileId).ToHashSet();
-        var newFiles = ResolveFiles(romSet.PlatformId, fileIds)
-            .Where(file => !existingMemberIds.Contains(file.Id))
+        var newFilesWithContext = ResolveFiles(romSet.PlatformId, fileIds)
+            .Where(item => !existingMemberIds.Contains(item.File.Id))
             .ToList();
 
-        if (newFiles.Count == 0)
+        if (newFilesWithContext.Count == 0)
         {
             return;
         }
 
+        var newFiles = newFilesWithContext.Select(item => item.File).ToList();
         EnsureFilesAreLoose(newFiles);
         EnsureFilesNotInManualSet(romSet.PlatformId, newFiles.Select(file => file.Id).ToList(), setId);
 
@@ -113,7 +117,9 @@ public sealed class RomSetManagementService
             return;
         }
 
-        var remainingFiles = ResolveFiles(romSet.PlatformId, remainingMemberIds);
+        var remainingFiles = ResolveFiles(romSet.PlatformId, remainingMemberIds)
+            .Select(item => item.File)
+            .ToList();
         var primary = remainingFiles.FirstOrDefault(file => file.Id == romSet.PrimaryFileId && file.Id != fileId)
             ?? Scanning.FolderSetDetector.PickPrimaryFile(remainingFiles);
 
@@ -152,7 +158,9 @@ public sealed class RomSetManagementService
 
         var files = ResolveFiles(
             romSet.PlatformId,
-            romSet.Members.Select(member => member.FileId).ToList());
+            romSet.Members.Select(member => member.FileId).ToList())
+            .Select(item => item.File)
+            .ToList();
 
         var primary = files.FirstOrDefault(file => file.Id == romSet.PrimaryFileId)
             ?? Scanning.FolderSetDetector.PickPrimaryFile(files);
@@ -167,12 +175,12 @@ public sealed class RomSetManagementService
         _romSetRepository.UpdateSet(setId, upsert);
     }
 
-    private List<Data.Entities.GameFile> ResolveFiles(long platformId, IReadOnlyList<long> fileIds)
+    private List<PlatformGameFile> ResolveFiles(long platformId, IReadOnlyList<long> fileIds)
     {
         var filesById = _gameFileRepository.GetByPlatformId(platformId)
-            .ToDictionary(item => item.File.Id, item => item.File);
+            .ToDictionary(item => item.File.Id, item => item);
 
-        var files = new List<Data.Entities.GameFile>();
+        var files = new List<PlatformGameFile>();
         foreach (var fileId in fileIds.Distinct())
         {
             if (!filesById.TryGetValue(fileId, out var file))
@@ -194,6 +202,14 @@ public sealed class RomSetManagementService
         }
     }
 
+    private static void EnsureSameCollection(IReadOnlyList<Data.Entities.GameFile> files)
+    {
+        if (files.Select(file => file.CollectionId).Distinct().Count() > 1)
+        {
+            throw new InvalidOperationException("Selected files must belong to the same collection.");
+        }
+    }
+
     private void EnsureFilesNotInManualSet(long platformId, IReadOnlyList<long> fileIds, long? exceptSetId = null)
     {
         foreach (var fileId in fileIds)
@@ -212,12 +228,15 @@ public sealed class RomSetManagementService
         }
     }
 
-    private static string? ResolveCommonFolderPath(IReadOnlyList<Data.Entities.GameFile> files)
+    private static string? ResolveCommonFolderRelativePath(IReadOnlyList<PlatformGameFile> files)
     {
         var directories = files
-            .Select(file => Path.GetDirectoryName(file.AbsolutePath))
+            .Select(file => Path.GetDirectoryName(
+                CollectionPathResolver.ResolveAbsolutePath(file.CollectionRootPath, file.File.RelativePath)))
             .Where(directory => !string.IsNullOrWhiteSpace(directory))
-            .Select(directory => Path.GetFullPath(directory!))
+            .Select(directory => CollectionPathResolver.ToRelativePath(
+                files[0].CollectionRootPath,
+                Path.GetFullPath(directory!)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 

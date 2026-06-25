@@ -1,1 +1,0 @@
-ALTER TABLE rom_sets ADD COLUMN display_title TEXT NOT NULL DEFAULT '';

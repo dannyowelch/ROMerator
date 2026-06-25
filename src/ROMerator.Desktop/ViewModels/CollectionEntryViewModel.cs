@@ -23,6 +23,8 @@ public sealed class CollectionEntryViewModel
 
     public required string SourceDisplay { get; init; }
 
+    public string? PlatformDisplay { get; init; }
+
     public required string DuplicateLabel { get; init; }
 
     public DuplicateKind DuplicateKind { get; init; }
@@ -35,7 +37,7 @@ public sealed class CollectionEntryViewModel
 
     public bool HasRomSet => RomSetId.HasValue;
 
-    public static CollectionEntryViewModel FromEntry(CollectionEntry entry)
+    public static CollectionEntryViewModel FromEntry(PlatformLibraryEntry entry, bool showPlatformColumn)
     {
         return new CollectionEntryViewModel
         {
@@ -49,8 +51,11 @@ public sealed class CollectionEntryViewModel
             AbsolutePath = entry.AbsolutePath,
             Sha1Display = string.IsNullOrWhiteSpace(entry.Sha1) ? "—" : entry.Sha1,
             ContainerDisplay = FormatContainer(entry),
-            StatusDisplay = entry.Status == ROMerator.Data.Enums.FileStatus.Missing ? "Missing" : "Active",
-            SourceDisplay = FormatSource(entry),
+            StatusDisplay = entry.Status == FileStatus.Missing ? "Missing" : "Active",
+            SourceDisplay = showPlatformColumn
+                ? entry.CollectionName ?? "—"
+                : entry.PlatformName ?? "—",
+            PlatformDisplay = entry.PlatformName,
             DuplicateKind = entry.DuplicateKind,
             DuplicateLabel = entry.DuplicateKind switch
             {
@@ -61,22 +66,7 @@ public sealed class CollectionEntryViewModel
         };
     }
 
-    private static string FormatSource(CollectionEntry entry)
-    {
-        if (!string.IsNullOrWhiteSpace(entry.ScanLocationDescription))
-        {
-            return entry.ScanLocationDescription;
-        }
-
-        if (!string.IsNullOrWhiteSpace(entry.ScanLocationPath))
-        {
-            return entry.ScanLocationPath;
-        }
-
-        return "—";
-    }
-
-    private static string FormatContainer(CollectionEntry entry)
+    private static string FormatContainer(PlatformLibraryEntry entry)
     {
         if (entry.RomSetType == Data.Enums.RomSetType.Folder)
         {
@@ -94,18 +84,18 @@ public sealed class CollectionEntryViewModel
         {
             return entry.ContainerType switch
             {
-                ROMerator.Data.Enums.ContainerType.Zip => "CUE set in ZIP",
-                ROMerator.Data.Enums.ContainerType.SevenZip => "CUE set in 7z",
+                ContainerType.Zip => "CUE set in ZIP",
+                ContainerType.SevenZip => "CUE set in 7z",
                 _ => "CUE set in archive"
             };
         }
 
         return entry.ContainerType switch
         {
-            ROMerator.Data.Enums.ContainerType.Zip => entry.ArchiveEntryCount > 0
+            ContainerType.Zip => entry.ArchiveEntryCount > 0
                 ? $"ZIP ({entry.ArchiveEntryCount} inner)"
                 : "ZIP",
-            ROMerator.Data.Enums.ContainerType.SevenZip => entry.ArchiveEntryCount > 0
+            ContainerType.SevenZip => entry.ArchiveEntryCount > 0
                 ? $"7z ({entry.ArchiveEntryCount} inner)"
                 : "7z",
             _ => "Loose"

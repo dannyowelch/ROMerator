@@ -1,4 +1,5 @@
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Repositories;
@@ -6,12 +7,12 @@ using ROMerator.Data.Seeding;
 
 namespace ROMerator.Core.Tests;
 
-public class BulkScanFolderImportServiceTests
+public class RomCollectionImportServiceTests
 {
     [Fact]
     public void BuildPreview_auto_matches_subfolders_to_platform_slugs()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var rootPath = Path.Combine(Path.GetTempPath(), $"romerator-import-{Guid.NewGuid():N}");
 
         try
@@ -23,10 +24,11 @@ public class BulkScanFolderImportServiceTests
 
             var connectionFactory = new SqliteConnectionFactory(databasePath);
             var platformRepository = new PlatformRepository(connectionFactory);
-            var scanLocationRepository = new ScanLocationRepository(connectionFactory);
+            var romCollectionRepository = new RomCollectionRepository(connectionFactory);
+            var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
             var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-            var scanLocationService = new ScanLocationService(scanLocationRepository);
-            var importService = new BulkScanFolderImportService(platformService, scanLocationService);
+            var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+            var importService = new RomCollectionImportService(platformService, collectionService);
 
             platformService.CreatePlatform("Nintendo NES", "nes");
             platformService.CreatePlatform("Sega Genesis", "genesis");
@@ -45,14 +47,14 @@ public class BulkScanFolderImportServiceTests
                 Directory.Delete(rootPath, recursive: true);
             }
 
-            CleanupDatabase(databasePath);
+            TestCollectionHelper.CleanupDatabase(databasePath);
         }
     }
 
     [Fact]
-    public void Apply_adds_scan_locations_for_selected_mappings()
+    public void Apply_creates_collection_with_platform_folders()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var rootPath = Path.Combine(Path.GetTempPath(), $"romerator-import-{Guid.NewGuid():N}");
         var nesPath = Path.Combine(rootPath, "nes");
 
@@ -62,22 +64,29 @@ public class BulkScanFolderImportServiceTests
 
             var connectionFactory = new SqliteConnectionFactory(databasePath);
             var platformRepository = new PlatformRepository(connectionFactory);
-            var scanLocationRepository = new ScanLocationRepository(connectionFactory);
+            var romCollectionRepository = new RomCollectionRepository(connectionFactory);
+            var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
             var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-            var scanLocationService = new ScanLocationService(scanLocationRepository);
-            var importService = new BulkScanFolderImportService(platformService, scanLocationService);
+            var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+            var importService = new RomCollectionImportService(platformService, collectionService);
 
             var platform = platformService.CreatePlatform("Nintendo NES", "nes");
 
             var result = importService.Apply(
+                "SD Card",
+                rootPath,
             [
                 new ScanFolderImportRequestItem { FolderPath = nesPath, PlatformId = platform.Id }
             ],
-            locationDescription: "128GB SD card");
+            description: "128GB SD card");
 
             Assert.Equal(1, result.AddedCount);
-            var location = Assert.Single(scanLocationService.GetScanLocations(platform.Id));
-            Assert.Equal("128GB SD card", location.Description);
+            var collection = collectionService.GetCollection(result.CollectionId);
+            Assert.NotNull(collection);
+            Assert.Equal("SD Card", collection.Name);
+            Assert.Equal("128GB SD card", collection.Description);
+            var folder = Assert.Single(collectionService.GetPlatformFolders(result.CollectionId));
+            Assert.Equal("nes", folder.RelativeFolderPath);
         }
         finally
         {
@@ -86,24 +95,7 @@ public class BulkScanFolderImportServiceTests
                 Directory.Delete(rootPath, recursive: true);
             }
 
-            CleanupDatabase(databasePath);
-        }
-    }
-
-    private static string CreateTempDatabasePath()
-    {
-        var databasePath = Path.Combine(Path.GetTempPath(), $"romerator-test-{Guid.NewGuid():N}.db");
-        DatabaseInitializer.Initialize(databasePath);
-        return databasePath;
-    }
-
-    private static void CleanupDatabase(string databasePath)
-    {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
-        if (File.Exists(databasePath))
-        {
-            File.Delete(databasePath);
+            TestCollectionHelper.CleanupDatabase(databasePath);
         }
     }
 }

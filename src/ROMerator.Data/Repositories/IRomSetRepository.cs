@@ -28,6 +28,8 @@ public sealed class PlatformRomSet
 {
     public long Id { get; init; }
 
+    public long CollectionId { get; init; }
+
     public long PlatformId { get; init; }
 
     public RomSetType SetType { get; init; }
@@ -63,15 +65,17 @@ public sealed class RomSetMemberDetail
 
 public interface IRomSetRepository
 {
-    void ReplaceAutoPlatformSets(long platformId, IReadOnlyList<RomSetUpsert> sets);
+    void ReplaceAutoCollectionPlatformSets(long collectionId, long platformId, IReadOnlyList<RomSetUpsert> sets);
 
     IReadOnlyList<PlatformRomSet> GetByPlatformId(long platformId);
+
+    IReadOnlyList<PlatformRomSet> GetByCollectionId(long collectionId);
 
     PlatformRomSet? GetById(long setId);
 
     PlatformRomSet? GetSetContainingFile(long platformId, long fileId);
 
-    long CreateSet(long platformId, RomSetUpsert set);
+    long CreateSet(long collectionId, long platformId, RomSetUpsert set);
 
     void UpdateSet(long setId, RomSetUpsert set);
 

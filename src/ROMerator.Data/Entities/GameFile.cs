@@ -6,11 +6,13 @@ public sealed class GameFile
 {
     public long Id { get; set; }
 
+    public long CollectionId { get; set; }
+
     public long PlatformId { get; set; }
 
-    public long? ScanLocationId { get; set; }
+    public long CollectionPlatformFolderId { get; set; }
 
-    public required string AbsolutePath { get; set; }
+    public required string RelativePath { get; set; }
 
     public required string Filename { get; set; }
 

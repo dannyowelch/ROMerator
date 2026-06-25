@@ -3,24 +3,25 @@ using ROMerator.Data.Enums;
 
 namespace ROMerator.Desktop.ViewModels;
 
-public partial class ScanLocationViewModel : ObservableObject
+public partial class CollectionPlatformFolderViewModel : ObservableObject
 {
-    private readonly Action<ScanLocationViewModel> _onChanged;
+    private readonly Action<CollectionPlatformFolderViewModel> _onChanged;
 
-    public ScanLocationViewModel(Action<ScanLocationViewModel> onChanged)
+    public CollectionPlatformFolderViewModel(Action<CollectionPlatformFolderViewModel> onChanged)
     {
         _onChanged = onChanged;
     }
 
-    public long Id { get; init; }
+    public long Id { get; set; }
 
-    public long PlatformId { get; init; }
+    public long CollectionId { get; set; }
+
+    public long PlatformId { get; set; }
+
+    public required string PlatformName { get; set; }
 
     [ObservableProperty]
-    private string _path = string.Empty;
-
-    [ObservableProperty]
-    private string _description = string.Empty;
+    private string _relativeFolderPath = string.Empty;
 
     [ObservableProperty]
     private int _priority;
@@ -38,8 +39,6 @@ public partial class ScanLocationViewModel : ObservableObject
     };
 
     partial void OnPriorityChanged(int value) => _onChanged(this);
-
-    partial void OnDescriptionChanged(string value) => _onChanged(this);
 
     partial void OnIsEnabledChanged(bool value) => _onChanged(this);
 

@@ -5,9 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Collection;
 using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
-using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Enums;
 using ROMerator.Desktop.Services;
@@ -18,42 +18,45 @@ namespace ROMerator.Desktop.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly PlatformService _platformService;
-    private readonly ScanLocationService _scanLocationService;
+    private readonly RomCollectionService _collectionService;
     private readonly IScanService _scanService;
-    private readonly CollectionService _collectionService;
+    private readonly PlatformLibraryService _libraryService;
     private readonly RomSetManagementService _romSetManagementService;
     private readonly GlobalOptionsService _globalOptionsService;
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private bool _suppressSlugUpdate;
-    private bool _suppressScanLocationUpdate;
+    private bool _suppressFolderUpdate;
     private CancellationTokenSource? _scanCancellation;
     private bool _isScanAllActive;
     private long? _currentScanningPlatformId;
+    private long? _currentScanningCollectionId;
 
     public MainViewModel(
         PlatformService platformService,
-        ScanLocationService scanLocationService,
+        RomCollectionService collectionService,
         IScanService scanService,
-        CollectionService collectionService,
+        PlatformLibraryService libraryService,
         RomSetManagementService romSetManagementService,
         GlobalOptionsService globalOptionsService,
         IFolderPicker folderPicker,
         IBulkImportWizardLauncher bulkImportWizardLauncher)
     {
         _platformService = platformService;
-        _scanLocationService = scanLocationService;
-        _scanService = scanService;
         _collectionService = collectionService;
+        _scanService = scanService;
+        _libraryService = libraryService;
         _romSetManagementService = romSetManagementService;
         _globalOptionsService = globalOptionsService;
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
     }
 
+    public ObservableCollection<RomCollectionListItemViewModel> RomCollections { get; } = [];
+
     public ObservableCollection<PlatformListItemViewModel> Platforms { get; } = [];
 
-    public ObservableCollection<ScanLocationViewModel> ScanLocations { get; } = [];
+    public ObservableCollection<CollectionPlatformFolderViewModel> CollectionPlatformFolders { get; } = [];
 
     public ObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
 
@@ -68,34 +71,61 @@ public partial class MainViewModel : ObservableObject
     ];
 
     [ObservableProperty]
+    private SidebarSection _sidebarSection = SidebarSection.Collections;
+
+    [ObservableProperty]
     private string _statusMessage = "Ready";
 
     [ObservableProperty]
     private string _databasePath = string.Empty;
 
     [ObservableProperty]
+    private RomCollectionListItemViewModel? _selectedRomCollection;
+
+    [ObservableProperty]
     private PlatformListItemViewModel? _selectedPlatform;
 
     [ObservableProperty]
-    private ScanLocationViewModel? _selectedScanLocation;
+    private CollectionPlatformFolderViewModel? _selectedCollectionPlatformFolder;
 
     [ObservableProperty]
-    private bool _isEditing;
+    private bool _isPlatformEditing;
 
     [ObservableProperty]
-    private long _editorId;
+    private bool _isCollectionEditing;
 
     [ObservableProperty]
-    private string _editorName = string.Empty;
+    private long _platformEditorId;
 
     [ObservableProperty]
-    private string _editorSlug = string.Empty;
+    private string _platformEditorName = string.Empty;
 
     [ObservableProperty]
-    private string _editorCuratedPath = string.Empty;
+    private string _platformEditorSlug = string.Empty;
 
     [ObservableProperty]
-    private string _editorArchivePath = string.Empty;
+    private string _platformEditorCuratedPath = string.Empty;
+
+    [ObservableProperty]
+    private string _platformEditorArchivePath = string.Empty;
+
+    [ObservableProperty]
+    private string _platformCollectionsSummary = string.Empty;
+
+    [ObservableProperty]
+    private long _collectionEditorId;
+
+    [ObservableProperty]
+    private string _collectionEditorName = string.Empty;
+
+    [ObservableProperty]
+    private string _collectionEditorRootPath = string.Empty;
+
+    [ObservableProperty]
+    private string _collectionEditorDescription = string.Empty;
+
+    [ObservableProperty]
+    private bool _collectionEditorEnabled = true;
 
     [ObservableProperty]
     private bool _isScanning;
@@ -122,7 +152,7 @@ public partial class MainViewModel : ObservableObject
     private bool _collectionIncludeMissing;
 
     [ObservableProperty]
-    private int _selectedPlatformTabIndex;
+    private int _selectedDetailTabIndex;
 
     [ObservableProperty]
     private CollectionEntryViewModel? _selectedCollectionEntry;
@@ -133,39 +163,105 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _collectionSetDetailText = string.Empty;
 
+    [ObservableProperty]
+    private string _librarySourceColumnHeader = "Collection";
+
+    public bool IsEditing => IsPlatformEditing || IsCollectionEditing;
+
+    public bool IsCollectionsSidebar => SidebarSection == SidebarSection.Collections;
+
+    public bool IsPlatformsSidebar => SidebarSection == SidebarSection.Platforms;
+
     public bool HasSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null;
 
-    public bool CanGroupSelectedFiles => EditorId != 0 && _selectedCollectionFileIds.Count >= 2;
+    public bool CanGroupSelectedFiles => IsPlatformEditing && PlatformEditorId != 0 && _selectedCollectionFileIds.Count >= 2;
 
     public bool CanEditSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null
         && SelectedCollectionEntry.SetType == RomSetType.Folder;
 
-    public bool CanManageScanLocations => IsEditing && EditorId != 0 && !IsScanning;
+    public bool CanScanCollection => IsCollectionEditing && CollectionEditorId != 0 && !IsScanning
+        && CollectionPlatformFolders.Count > 0;
 
-    public bool CanScanPlatform => IsEditing && EditorId != 0 && !IsScanning && ScanLocations.Count > 0;
+    public bool CanScanPlatform => IsPlatformEditing && PlatformEditorId != 0 && !IsScanning
+        && HasScannablePlatformFolders(PlatformEditorId);
 
-    public bool CanScanAllPlatforms => !IsScanning && Platforms.Any(platform => HasScannableScanFolders(platform.Id));
+    public bool CanScanAllCollections => !IsScanning && RomCollections.Any(collection => HasScannableCollection(collection.Id));
 
     public string FooterStatusText => IsScanning && !string.IsNullOrWhiteSpace(ScanStatusText)
         ? ScanStatusText
         : StatusMessage;
 
-    public void SetDatabasePath(string path)
+    public void SetDatabasePath(string path) => DatabasePath = path;
+
+    public void LoadRomCollections()
     {
-        DatabasePath = path;
+        RomCollections.Clear();
+        foreach (var collection in _collectionService.GetAllCollections())
+        {
+            RomCollections.Add(new RomCollectionListItemViewModel
+            {
+                Id = collection.Id,
+                Name = collection.Name
+            });
+        }
     }
 
     public void LoadPlatforms()
     {
         Platforms.Clear();
-
         foreach (var platform in _platformService.GetAllPlatforms())
         {
             Platforms.Add(CreatePlatformListItem(platform.Id, platform.Name));
         }
 
-        StatusMessage = $"{Platforms.Count} platform(s) loaded";
+        StatusMessage = $"{Platforms.Count} platform(s), {RomCollections.Count} collection(s) loaded";
         NotifyScanCommandStates();
+    }
+
+    partial void OnIsPlatformEditingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsEditing));
+        NotifyScanCommandStates();
+    }
+
+    partial void OnIsCollectionEditingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsEditing));
+        NotifyScanCommandStates();
+    }
+
+    partial void OnSidebarSectionChanged(SidebarSection value)
+    {
+        OnPropertyChanged(nameof(IsCollectionsSidebar));
+        OnPropertyChanged(nameof(IsPlatformsSidebar));
+    }
+
+    [RelayCommand]
+    private void ShowCollectionsSidebar()
+    {
+        SidebarSection = SidebarSection.Collections;
+        SelectedPlatform = null;
+        IsPlatformEditing = false;
+    }
+
+    [RelayCommand]
+    private void ShowPlatformsSidebar()
+    {
+        SidebarSection = SidebarSection.Platforms;
+        SelectedRomCollection = null;
+        IsCollectionEditing = false;
+    }
+
+    partial void OnSelectedRomCollectionChanged(RomCollectionListItemViewModel? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        SelectedPlatform = null;
+        IsPlatformEditing = false;
+        LoadCollectionIntoEditor(value.Id);
     }
 
     partial void OnSelectedPlatformChanged(PlatformListItemViewModel? value)
@@ -175,49 +271,29 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        SelectedRomCollection = null;
+        IsCollectionEditing = false;
         LoadPlatformIntoEditor(value.Id);
     }
 
-    partial void OnEditorNameChanged(string value)
+    partial void OnPlatformEditorNameChanged(string value)
     {
-        if (!_suppressSlugUpdate && EditorId == 0)
+        if (!_suppressSlugUpdate && PlatformEditorId == 0)
         {
-            EditorSlug = _platformService.GenerateUniqueSlug(SlugHelper.FromName(value));
+            PlatformEditorSlug = _platformService.GenerateUniqueSlug(SlugHelper.FromName(value));
         }
 
         SavePlatformCommand.NotifyCanExecuteChanged();
         DeletePlatformCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnEditorSlugChanged(string value)
-    {
-        SavePlatformCommand.NotifyCanExecuteChanged();
-    }
+    partial void OnPlatformEditorSlugChanged(string value) => SavePlatformCommand.NotifyCanExecuteChanged();
 
-    partial void OnIsEditingChanged(bool value)
-    {
-        NotifyScanCommandStates();
-        SavePlatformCommand.NotifyCanExecuteChanged();
-        DeletePlatformCommand.NotifyCanExecuteChanged();
-        BrowseCuratedPathCommand.NotifyCanExecuteChanged();
-        BrowseArchivePathCommand.NotifyCanExecuteChanged();
-        AddScanLocationCommand.NotifyCanExecuteChanged();
-        RemoveScanLocationCommand.NotifyCanExecuteChanged();
-    }
+    partial void OnCollectionSearchTextChanged(string value) => RefreshLibrary();
 
-    partial void OnEditorIdChanged(long value)
-    {
-        NotifyScanCommandStates();
-        AddScanLocationCommand.NotifyCanExecuteChanged();
-        RemoveScanLocationCommand.NotifyCanExecuteChanged();
-        RefreshCollectionCommand.NotifyCanExecuteChanged();
-    }
+    partial void OnCollectionDuplicatesOnlyChanged(bool value) => RefreshLibrary();
 
-    partial void OnCollectionSearchTextChanged(string value) => RefreshCollection();
-
-    partial void OnCollectionDuplicatesOnlyChanged(bool value) => RefreshCollection();
-
-    partial void OnCollectionIncludeMissingChanged(bool value) => RefreshCollection();
+    partial void OnCollectionIncludeMissingChanged(bool value) => RefreshLibrary();
 
     partial void OnIsScanningChanged(bool value)
     {
@@ -238,17 +314,21 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (EditorId != 0)
+        LoadRomCollections();
+        var imported = RomCollections.FirstOrDefault(collection => collection.Id == result.CollectionId);
+        if (imported is not null)
         {
-            LoadScanLocations(EditorId);
-            NotifyScanCommandStates();
+            SidebarSection = SidebarSection.Collections;
+            SelectedRomCollection = imported;
         }
 
-        StatusMessage = $"Added {result.AddedCount} scan folder(s) across platforms.";
+        StatusMessage = $"Imported collection with {result.AddedCount} platform folder(s). Starting background scan...";
         if (result.SkippedDuplicateCount > 0)
         {
             StatusMessage += $" Skipped {result.SkippedDuplicateCount} duplicate(s).";
         }
+
+        _ = StartBackgroundCollectionScanAsync(result.CollectionId);
     }
 
     [RelayCommand]
@@ -269,15 +349,19 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void AddPlatform()
     {
+        SidebarSection = SidebarSection.Platforms;
+        SelectedRomCollection = null;
+        IsCollectionEditing = false;
         SelectedPlatform = null;
-        IsEditing = true;
-        EditorId = 0;
+        IsPlatformEditing = true;
+        PlatformEditorId = 0;
         _suppressSlugUpdate = false;
-        EditorName = string.Empty;
-        EditorSlug = string.Empty;
-        EditorCuratedPath = string.Empty;
-        EditorArchivePath = string.Empty;
-        ClearScanLocations();
+        PlatformEditorName = string.Empty;
+        PlatformEditorSlug = string.Empty;
+        PlatformEditorCuratedPath = string.Empty;
+        PlatformEditorArchivePath = string.Empty;
+        PlatformCollectionsSummary = string.Empty;
+        ClearLibrary();
         StatusMessage = "Enter details for the new platform";
     }
 
@@ -286,33 +370,32 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            if (EditorId == 0)
+            if (PlatformEditorId == 0)
             {
-                var created = _platformService.CreatePlatform(EditorName, EditorSlug);
-                EditorId = created.Id;
+                var created = _platformService.CreatePlatform(PlatformEditorName, PlatformEditorSlug);
+                PlatformEditorId = created.Id;
                 _platformService.UpdatePlatform(
-                    EditorId,
-                    EditorName,
-                    EditorSlug,
-                    EditorCuratedPath,
-                    EditorArchivePath);
+                    PlatformEditorId,
+                    PlatformEditorName,
+                    PlatformEditorSlug,
+                    PlatformEditorCuratedPath,
+                    PlatformEditorArchivePath);
                 StatusMessage = $"Created platform '{created.Name}'";
             }
             else
             {
                 _platformService.UpdatePlatform(
-                    EditorId,
-                    EditorName,
-                    EditorSlug,
-                    EditorCuratedPath,
-                    EditorArchivePath);
-                StatusMessage = $"Saved platform '{EditorName}'";
+                    PlatformEditorId,
+                    PlatformEditorName,
+                    PlatformEditorSlug,
+                    PlatformEditorCuratedPath,
+                    PlatformEditorArchivePath);
+                StatusMessage = $"Saved platform '{PlatformEditorName}'";
             }
 
-            RefreshPlatformList(selectId: EditorId);
-            IsEditing = true;
+            RefreshPlatformList(selectId: PlatformEditorId);
+            IsPlatformEditing = true;
             NotifyScanCommandStates();
-            AddScanLocationCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -322,34 +405,32 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanSavePlatform() =>
-        IsEditing && !string.IsNullOrWhiteSpace(EditorName) && !string.IsNullOrWhiteSpace(EditorSlug);
+        IsPlatformEditing && !string.IsNullOrWhiteSpace(PlatformEditorName) && !string.IsNullOrWhiteSpace(PlatformEditorSlug);
 
     [RelayCommand(CanExecute = nameof(CanDeletePlatform))]
     private void DeletePlatform()
     {
-        if (EditorId == 0)
+        if (PlatformEditorId == 0)
         {
-            ClearEditor();
+            ClearPlatformEditor();
             StatusMessage = "Cancelled new platform";
             return;
         }
 
-        var confirm = MessageBox.Show(
-            $"Delete platform '{EditorName}'?",
-            "Delete Platform",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (confirm != MessageBoxResult.Yes)
+        if (MessageBox.Show(
+                $"Delete platform '{PlatformEditorName}'?",
+                "Delete Platform",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
         }
 
         try
         {
-            _platformService.DeletePlatform(EditorId);
+            _platformService.DeletePlatform(PlatformEditorId);
             RefreshPlatformList();
-            ClearEditor();
+            ClearPlatformEditor();
             StatusMessage = "Platform deleted";
         }
         catch (Exception ex)
@@ -359,128 +440,110 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanDeletePlatform() => IsEditing && EditorId != 0;
+    private bool CanDeletePlatform() => IsPlatformEditing && PlatformEditorId != 0;
 
-    [RelayCommand(CanExecute = nameof(CanManageScanLocations))]
-    private void AddScanLocation()
+    [RelayCommand(CanExecute = nameof(CanSaveCollection))]
+    private void SaveCollection()
     {
-        var selected = _folderPicker.PickFolder(null);
-        if (selected is null)
-        {
-            return;
-        }
-
         try
         {
-            var prompt = new ScanLocationPromptWindow(selected, Application.Current.MainWindow);
-            if (prompt.ShowDialog() != true)
+            if (CollectionEditorId == 0)
             {
+                StatusMessage = "Collections are created via Import Collection.";
                 return;
             }
 
-            var created = _scanLocationService.AddScanLocation(EditorId, selected, prompt.Description);
-            ScanLocations.Add(CreateScanLocationViewModel(created));
-            NotifyScanCommandStates();
-            StatusMessage = $"Added scan folder for '{EditorName}'";
+            _collectionService.UpdateCollection(
+                CollectionEditorId,
+                CollectionEditorName,
+                CollectionEditorRootPath,
+                CollectionEditorDescription,
+                CollectionEditorEnabled);
+
+            RefreshCollectionList(selectId: CollectionEditorId);
+            StatusMessage = $"Saved collection '{CollectionEditorName}'";
         }
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Add Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Save Collection", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanRemoveScanLocation))]
-    private void RemoveScanLocation()
+    private bool CanSaveCollection() => IsCollectionEditing && CollectionEditorId != 0
+        && !string.IsNullOrWhiteSpace(CollectionEditorName)
+        && !string.IsNullOrWhiteSpace(CollectionEditorRootPath);
+
+    [RelayCommand(CanExecute = nameof(CanDeleteCollection))]
+    private void DeleteCollection()
     {
-        if (SelectedScanLocation is null)
+        if (CollectionEditorId == 0)
         {
             return;
         }
 
-        var confirm = MessageBox.Show(
-            $"Remove scan folder '{SelectedScanLocation.Path}'?",
-            "Remove Scan Folder",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (confirm != MessageBoxResult.Yes)
+        if (MessageBox.Show(
+                $"Delete collection '{CollectionEditorName}' and all scanned ROMs within it?",
+                "Delete Collection",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
         }
 
         try
         {
-            _scanLocationService.DeleteScanLocation(SelectedScanLocation.Id);
-            ScanLocations.Remove(SelectedScanLocation);
-            SelectedScanLocation = null;
-            NotifyScanCommandStates();
-            StatusMessage = $"Removed scan folder from '{EditorName}'";
+            _collectionService.DeleteCollection(CollectionEditorId);
+            RefreshCollectionList();
+            ClearCollectionEditor();
+            StatusMessage = "Collection deleted";
         }
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Remove Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(ex.Message, "Delete Collection", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
-    private bool CanRemoveScanLocation() => CanManageScanLocations && SelectedScanLocation is not null;
+    private bool CanDeleteCollection() => IsCollectionEditing && CollectionEditorId != 0;
+
+    [RelayCommand(CanExecute = nameof(CanBrowseCollectionRoot))]
+    private void BrowseCollectionRootPath()
+    {
+        var selected = _folderPicker.PickFolder(
+            string.IsNullOrWhiteSpace(CollectionEditorRootPath) ? null : CollectionEditorRootPath);
+        if (selected is not null)
+        {
+            CollectionEditorRootPath = selected;
+        }
+    }
+
+    private bool CanBrowseCollectionRoot() => IsCollectionEditing && CollectionEditorId != 0;
+
+    [RelayCommand(CanExecute = nameof(CanScanCollection))]
+    private async Task ScanCollectionAsync()
+    {
+        await RunCollectionScanAsync(CollectionEditorId, CollectionEditorName);
+    }
 
     [RelayCommand(CanExecute = nameof(CanScanPlatform))]
     private async Task ScanPlatformAsync()
     {
-        _scanCancellation = new CancellationTokenSource();
-        IsScanning = true;
-        _isScanAllActive = false;
-        IsScanIndeterminate = true;
-        ScanProgressValue = 0;
-        ScanStatusText = "Starting scan...";
-        SetPlatformScanStatus(EditorId, PlatformScanStatus.Scanning);
-        _currentScanningPlatformId = EditorId;
-
-        try
-        {
-            var result = await ExecutePlatformScanAsync(EditorId, EditorName, _scanCancellation.Token);
-            if (result is not null)
-            {
-                SetPlatformScanStatus(EditorId, PlatformScanStatus.Completed);
-                StatusMessage = FormatScanResultMessage(EditorName, result);
-                ScanStatusText = StatusMessage;
-                RefreshCollection();
-                SelectedPlatformTabIndex = 1;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            SetPlatformScanStatus(EditorId, PlatformScanStatus.Cancelled);
-            StatusMessage = $"Scan cancelled for '{EditorName}'";
-            ScanStatusText = StatusMessage;
-        }
-        catch (Exception ex)
-        {
-            SetPlatformScanStatus(EditorId, PlatformScanStatus.Failed);
-            StatusMessage = ex.Message;
-            ScanStatusText = ex.Message;
-            MessageBox.Show(ex.Message, "Scan Platform", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            FinishScanSession();
-        }
+        await RunPlatformScanAsync(PlatformEditorId, PlatformEditorName);
     }
 
-    [RelayCommand(CanExecute = nameof(CanScanAllPlatforms))]
-    private async Task ScanAllPlatformsAsync()
+    [RelayCommand(CanExecute = nameof(CanScanAllCollections))]
+    private async Task ScanAllCollectionsAsync()
     {
-        var targets = Platforms
-            .Where(platform => HasScannableScanFolders(platform.Id))
+        var targets = RomCollections
+            .Where(collection => HasScannableCollection(collection.Id))
             .ToList();
 
         if (targets.Count == 0)
         {
             MessageBox.Show(
-                "No platforms have enabled scan folders configured.",
-                "Scan All Platforms",
+                "No collections have enabled platform folders configured.",
+                "Scan All Collections",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
@@ -491,34 +554,28 @@ public partial class MainViewModel : ObservableObject
         _isScanAllActive = true;
         IsScanIndeterminate = true;
         ScanProgressValue = 0;
+        ResetAllCollectionScanStatuses();
         ResetAllPlatformScanStatuses();
 
         var completedCount = 0;
         var failedCount = 0;
-        var skippedCount = Platforms.Count - targets.Count;
 
         try
         {
             for (var index = 0; index < targets.Count; index++)
             {
                 _scanCancellation.Token.ThrowIfCancellationRequested();
-
-                var platform = targets[index];
-                _currentScanningPlatformId = platform.Id;
-                SetPlatformScanStatus(platform.Id, PlatformScanStatus.Scanning);
-                ScanStatusText = $"Scanning {platform.Name} ({index + 1}/{targets.Count})...";
-                StatusMessage = ScanStatusText;
+                var collection = targets[index];
+                _currentScanningCollectionId = collection.Id;
+                SetCollectionScanStatus(collection.Id, PlatformScanStatus.Scanning);
+                ScanStatusText = $"Scanning {collection.Name} ({index + 1}/{targets.Count})...";
 
                 try
                 {
-                    var result = await ExecutePlatformScanAsync(
-                        platform.Id,
-                        platform.Name,
-                        _scanCancellation.Token);
-
+                    var result = await ExecuteCollectionScanAsync(collection.Id, collection.Name, _scanCancellation.Token);
                     if (result is not null)
                     {
-                        SetPlatformScanStatus(platform.Id, PlatformScanStatus.Completed);
+                        SetCollectionScanStatus(collection.Id, PlatformScanStatus.Completed);
                         completedCount++;
                     }
                 }
@@ -528,35 +585,29 @@ public partial class MainViewModel : ObservableObject
                 }
                 catch (Exception ex)
                 {
-                    SetPlatformScanStatus(platform.Id, PlatformScanStatus.Failed);
+                    SetCollectionScanStatus(collection.Id, PlatformScanStatus.Failed);
                     failedCount++;
-                    StatusMessage = $"Scan failed for '{platform.Name}': {ex.Message}";
-                    ScanStatusText = StatusMessage;
+                    ScanStatusText = $"Scan failed for '{collection.Name}': {ex.Message}";
                 }
             }
 
-            foreach (var platform in Platforms.Where(platform => !HasScannableScanFolders(platform.Id)))
+            foreach (var collection in RomCollections.Where(collection => !HasScannableCollection(collection.Id)))
             {
-                SetPlatformScanStatus(platform.Id, PlatformScanStatus.Skipped);
+                SetCollectionScanStatus(collection.Id, PlatformScanStatus.Skipped);
             }
 
-            StatusMessage =
-                $"Scan all complete: {completedCount} succeeded, {failedCount} failed, {skippedCount} skipped (no scan folders)";
+            StatusMessage = $"Scan all complete: {completedCount} succeeded, {failedCount} failed";
             ScanStatusText = StatusMessage;
-
-            if (EditorId != 0 && targets.Any(platform => platform.Id == EditorId))
-            {
-                RefreshCollection();
-            }
+            RefreshLibraryIfEditing();
         }
         catch (OperationCanceledException)
         {
-            if (_currentScanningPlatformId is long platformId)
+            if (_currentScanningCollectionId is long collectionId)
             {
-                var current = GetPlatformListItem(platformId);
+                var current = GetCollectionListItem(collectionId);
                 if (current?.ScanStatus == PlatformScanStatus.Scanning)
                 {
-                    SetPlatformScanStatus(platformId, PlatformScanStatus.Cancelled);
+                    SetCollectionScanStatus(collectionId, PlatformScanStatus.Cancelled);
                 }
             }
 
@@ -567,8 +618,112 @@ public partial class MainViewModel : ObservableObject
         {
             FinishScanSession();
             _isScanAllActive = false;
-            _currentScanningPlatformId = null;
+            _currentScanningCollectionId = null;
         }
+    }
+
+    private async Task StartBackgroundCollectionScanAsync(long collectionId)
+    {
+        var collection = GetCollectionListItem(collectionId);
+        if (collection is null)
+        {
+            return;
+        }
+
+        await RunCollectionScanAsync(collectionId, collection.Name);
+    }
+
+    private async Task RunCollectionScanAsync(long collectionId, string collectionName)
+    {
+        _scanCancellation = new CancellationTokenSource();
+        IsScanning = true;
+        _isScanAllActive = false;
+        IsScanIndeterminate = true;
+        ScanProgressValue = 0;
+        ScanStatusText = "Starting scan...";
+        SetCollectionScanStatus(collectionId, PlatformScanStatus.Scanning);
+        _currentScanningCollectionId = collectionId;
+
+        try
+        {
+            var result = await ExecuteCollectionScanAsync(collectionId, collectionName, _scanCancellation.Token);
+            if (result is not null)
+            {
+                SetCollectionScanStatus(collectionId, PlatformScanStatus.Completed);
+                StatusMessage = FormatScanResultMessage(collectionName, result);
+                ScanStatusText = StatusMessage;
+                RefreshLibrary();
+                SelectedDetailTabIndex = 1;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            SetCollectionScanStatus(collectionId, PlatformScanStatus.Cancelled);
+            StatusMessage = $"Scan cancelled for '{collectionName}'";
+            ScanStatusText = StatusMessage;
+        }
+        catch (Exception ex)
+        {
+            SetCollectionScanStatus(collectionId, PlatformScanStatus.Failed);
+            StatusMessage = ex.Message;
+            ScanStatusText = ex.Message;
+            MessageBox.Show(ex.Message, "Scan Collection", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            FinishScanSession();
+        }
+    }
+
+    private async Task RunPlatformScanAsync(long platformId, string platformName)
+    {
+        _scanCancellation = new CancellationTokenSource();
+        IsScanning = true;
+        _isScanAllActive = false;
+        IsScanIndeterminate = true;
+        ScanProgressValue = 0;
+        ScanStatusText = "Starting scan...";
+        SetPlatformScanStatus(platformId, PlatformScanStatus.Scanning);
+        _currentScanningPlatformId = platformId;
+
+        try
+        {
+            var result = await ExecutePlatformScanAsync(platformId, platformName, _scanCancellation.Token);
+            if (result is not null)
+            {
+                SetPlatformScanStatus(platformId, PlatformScanStatus.Completed);
+                StatusMessage = FormatScanResultMessage(platformName, result);
+                ScanStatusText = StatusMessage;
+                RefreshLibrary();
+                SelectedDetailTabIndex = 1;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            SetPlatformScanStatus(platformId, PlatformScanStatus.Cancelled);
+            StatusMessage = $"Scan cancelled for '{platformName}'";
+            ScanStatusText = StatusMessage;
+        }
+        catch (Exception ex)
+        {
+            SetPlatformScanStatus(platformId, PlatformScanStatus.Failed);
+            StatusMessage = ex.Message;
+            ScanStatusText = ex.Message;
+            MessageBox.Show(ex.Message, "Scan Platform", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            FinishScanSession();
+        }
+    }
+
+    private async Task<ScanResult?> ExecuteCollectionScanAsync(
+        long collectionId,
+        string collectionName,
+        CancellationToken cancellationToken)
+    {
+        var progress = new Progress<ScanProgress>(UpdateScanProgress);
+        return await _scanService.ScanCollectionAsync(collectionId, progress, cancellationToken);
     }
 
     private async Task<ScanResult?> ExecutePlatformScanAsync(
@@ -587,11 +742,12 @@ public partial class MainViewModel : ObservableObject
         _scanCancellation?.Dispose();
         _scanCancellation = null;
         _currentScanningPlatformId = null;
+        _currentScanningCollectionId = null;
         NotifyScanCommandStates();
     }
 
-    private static string FormatScanResultMessage(string platformName, ScanResult result) =>
-        $"Scan complete for '{platformName}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
+    private static string FormatScanResultMessage(string label, ScanResult result) =>
+        $"Scan complete for '{label}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
         $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
         $"{result.RomSetsGrouped} ROM sets, {result.FilesMarkedMissing} missing, " +
         $"{result.LocationsSkippedOffline} offline location(s) skipped, {result.Errors} errors";
@@ -611,17 +767,22 @@ public partial class MainViewModel : ObservableObject
             ScanPhase.ScanningLocation => $"Scanning {progress.ScanLocationPath}",
             ScanPhase.LocationUnavailable => $"Skipped offline location: {progress.ScanLocationPath}",
             ScanPhase.Hashing => progress.CurrentPath ?? "Hashing files...",
-            ScanPhase.GroupingSets => "Grouping CUE/BIN and CUE/ISO sets...",
+            ScanPhase.GroupingSets => "Grouping ROM sets...",
             ScanPhase.Completed => "Finalizing scan...",
             _ => "Scanning..."
         };
 
-        if (_isScanAllActive && _currentScanningPlatformId is long platformId)
+        if (_isScanAllActive)
         {
-            var platformName = GetPlatformListItem(platformId)?.Name;
-            if (!string.IsNullOrWhiteSpace(platformName))
+            if (_currentScanningCollectionId is long collectionId)
             {
-                ScanStatusText = $"{platformName}: {phaseText}";
+                var name = GetCollectionListItem(collectionId)?.Name;
+                ScanStatusText = !string.IsNullOrWhiteSpace(name) ? $"{name}: {phaseText}" : phaseText;
+            }
+            else if (_currentScanningPlatformId is long platformId)
+            {
+                var name = GetPlatformListItem(platformId)?.Name;
+                ScanStatusText = !string.IsNullOrWhiteSpace(name) ? $"{name}: {phaseText}" : phaseText;
             }
             else
             {
@@ -642,42 +803,41 @@ public partial class MainViewModel : ObservableObject
 
     private void NotifyScanCommandStates()
     {
-        OnPropertyChanged(nameof(CanManageScanLocations));
+        OnPropertyChanged(nameof(CanScanCollection));
         OnPropertyChanged(nameof(CanScanPlatform));
-        OnPropertyChanged(nameof(CanScanAllPlatforms));
+        OnPropertyChanged(nameof(CanScanAllCollections));
+        ScanCollectionCommand.NotifyCanExecuteChanged();
         ScanPlatformCommand.NotifyCanExecuteChanged();
-        ScanAllPlatformsCommand.NotifyCanExecuteChanged();
+        ScanAllCollectionsCommand.NotifyCanExecuteChanged();
         CancelScanCommand.NotifyCanExecuteChanged();
-        AddScanLocationCommand.NotifyCanExecuteChanged();
-        RemoveScanLocationCommand.NotifyCanExecuteChanged();
+        SaveCollectionCommand.NotifyCanExecuteChanged();
+        DeleteCollectionCommand.NotifyCanExecuteChanged();
+        BrowseCollectionRootPathCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnSelectedScanLocationChanged(ScanLocationViewModel? value)
-    {
-        RemoveScanLocationCommand.NotifyCanExecuteChanged();
-    }
-
-    [RelayCommand(CanExecute = nameof(CanBrowseFolders))]
+    [RelayCommand(CanExecute = nameof(CanBrowsePlatformFolders))]
     private void BrowseCuratedPath()
     {
-        var selected = _folderPicker.PickFolder(string.IsNullOrWhiteSpace(EditorCuratedPath) ? null : EditorCuratedPath);
+        var selected = _folderPicker.PickFolder(
+            string.IsNullOrWhiteSpace(PlatformEditorCuratedPath) ? null : PlatformEditorCuratedPath);
         if (selected is not null)
         {
-            EditorCuratedPath = selected;
+            PlatformEditorCuratedPath = selected;
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanBrowseFolders))]
+    [RelayCommand(CanExecute = nameof(CanBrowsePlatformFolders))]
     private void BrowseArchivePath()
     {
-        var selected = _folderPicker.PickFolder(string.IsNullOrWhiteSpace(EditorArchivePath) ? null : EditorArchivePath);
+        var selected = _folderPicker.PickFolder(
+            string.IsNullOrWhiteSpace(PlatformEditorArchivePath) ? null : PlatformEditorArchivePath);
         if (selected is not null)
         {
-            EditorArchivePath = selected;
+            PlatformEditorArchivePath = selected;
         }
     }
 
-    private bool CanBrowseFolders() => IsEditing;
+    private bool CanBrowsePlatformFolders() => IsPlatformEditing;
 
     private void LoadPlatformIntoEditor(long platformId)
     {
@@ -688,21 +848,55 @@ public partial class MainViewModel : ObservableObject
         }
 
         _suppressSlugUpdate = true;
-        IsEditing = true;
-        EditorId = platform.Id;
-        EditorName = platform.Name;
-        EditorSlug = platform.Slug;
-        EditorCuratedPath = platform.CuratedMasterPath ?? string.Empty;
-        EditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
+        IsPlatformEditing = true;
+        PlatformEditorId = platform.Id;
+        PlatformEditorName = platform.Name;
+        PlatformEditorSlug = platform.Slug;
+        PlatformEditorCuratedPath = platform.CuratedMasterPath ?? string.Empty;
+        PlatformEditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
         _suppressSlugUpdate = false;
-        LoadScanLocations(platformId);
-        RefreshCollection();
+
+        var collectionNames = _collectionService.GetFoldersForPlatform(platformId)
+            .Select(folder => _collectionService.GetCollection(folder.CollectionId)?.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct()
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        PlatformCollectionsSummary = collectionNames.Count == 0
+            ? "This platform is not mapped in any collection yet. Use Import Collection to add one."
+            : string.Join(", ", collectionNames);
+
+        LibrarySourceColumnHeader = "Collection";
+        RefreshLibrary();
         NotifyScanCommandStates();
-        StatusMessage = $"Editing '{platform.Name}'";
+        StatusMessage = $"Editing platform '{platform.Name}'";
     }
 
-    [RelayCommand(CanExecute = nameof(CanRefreshCollection))]
-    private void RefreshCollection()
+    private void LoadCollectionIntoEditor(long collectionId)
+    {
+        var collection = _collectionService.GetCollection(collectionId);
+        if (collection is null)
+        {
+            return;
+        }
+
+        IsCollectionEditing = true;
+        CollectionEditorId = collection.Id;
+        CollectionEditorName = collection.Name;
+        CollectionEditorRootPath = collection.RootPath;
+        CollectionEditorDescription = collection.Description;
+        CollectionEditorEnabled = collection.Enabled;
+        LoadCollectionPlatformFolders(collectionId);
+
+        LibrarySourceColumnHeader = "Platform";
+        RefreshLibrary();
+        NotifyScanCommandStates();
+        StatusMessage = $"Editing collection '{collection.Name}'";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRefreshLibrary))]
+    private void RefreshLibrary()
     {
         CollectionEntries.Clear();
         CollectionSetMembers.Clear();
@@ -711,30 +905,53 @@ public partial class MainViewModel : ObservableObject
         SelectedCollectionSetMember = null;
         _selectedCollectionFileIds = [];
 
-        if (EditorId == 0)
+        if (IsPlatformEditing && PlatformEditorId != 0)
         {
-            CollectionSummaryText = string.Empty;
+            PopulateLibraryEntries(_libraryService.GetPlatformLibrary(
+                PlatformEditorId,
+                includeMissing: CollectionIncludeMissing,
+                searchText: CollectionSearchText,
+                duplicatesOnly: CollectionDuplicatesOnly),
+                showPlatformColumn: true);
             return;
         }
 
-        var entries = _collectionService.GetPlatformCollection(
-            EditorId,
-            includeMissing: CollectionIncludeMissing,
-            searchText: CollectionSearchText,
-            duplicatesOnly: CollectionDuplicatesOnly);
-
-        foreach (var entry in entries)
+        if (IsCollectionEditing && CollectionEditorId != 0)
         {
-            CollectionEntries.Add(CollectionEntryViewModel.FromEntry(entry));
+            PopulateLibraryEntries(_libraryService.GetCollectionLibrary(
+                CollectionEditorId,
+                includeMissing: CollectionIncludeMissing,
+                searchText: CollectionSearchText,
+                duplicatesOnly: CollectionDuplicatesOnly),
+                showPlatformColumn: false);
+            return;
         }
 
-        var summary = _collectionService.Summarize(entries);
+        CollectionSummaryText = string.Empty;
+    }
+
+    private void PopulateLibraryEntries(IReadOnlyList<PlatformLibraryEntry> entries, bool showPlatformColumn)
+    {
+        foreach (var entry in entries)
+        {
+            CollectionEntries.Add(CollectionEntryViewModel.FromEntry(entry, showPlatformColumn));
+        }
+
+        var summary = _libraryService.Summarize(entries);
         CollectionSummaryText =
             $"{summary.TotalCount} ROM(s) shown | {summary.HashDuplicateCount} hash duplicate(s) | " +
             $"{summary.SimilarFilenameDuplicateCount} similar title(s)";
     }
 
-    private bool CanRefreshCollection() => EditorId != 0;
+    private bool CanRefreshLibrary() => IsPlatformEditing || IsCollectionEditing;
+
+    private void RefreshLibraryIfEditing()
+    {
+        if (IsPlatformEditing || IsCollectionEditing)
+        {
+            RefreshLibrary();
+        }
+    }
 
     public void UpdateCollectionSelection(
         CollectionEntryViewModel? primarySelection,
@@ -759,7 +976,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        foreach (var member in _collectionService.GetSetMembers(setId))
+        foreach (var member in _libraryService.GetSetMembers(setId))
         {
             CollectionSetMembers.Add(new CollectionSetMemberViewModel
             {
@@ -774,18 +991,16 @@ public partial class MainViewModel : ObservableObject
         CollectionSetDetailText = $"{primarySelection.GameTitle} — {CollectionSetMembers.Count} file(s) ({sourceLabel} group)";
     }
 
-    partial void OnSelectedCollectionSetMemberChanged(CollectionSetMemberViewModel? value)
-    {
+    partial void OnSelectedCollectionSetMemberChanged(CollectionSetMemberViewModel? value) =>
         RemoveMemberFromSetCommand.NotifyCanExecuteChanged();
-    }
 
     [RelayCommand(CanExecute = nameof(CanGroupSelectedFiles))]
     private void GroupSelectedFiles()
     {
         try
         {
-            _romSetManagementService.CreateManualFolderSet(EditorId, _selectedCollectionFileIds);
-            RefreshCollection();
+            _romSetManagementService.CreateManualFolderSet(PlatformEditorId, _selectedCollectionFileIds);
+            RefreshLibrary();
             StatusMessage = $"Grouped {_selectedCollectionFileIds.Count} file(s) into a folder set.";
         }
         catch (Exception ex)
@@ -802,13 +1017,11 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var result = MessageBox.Show(
-            "Dissolve this group and show each file separately?",
-            "Dissolve Group",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (result != MessageBoxResult.Yes)
+        if (MessageBox.Show(
+                "Dissolve this group and show each file separately?",
+                "Dissolve Group",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -816,7 +1029,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             _romSetManagementService.DissolveSet(setId);
-            RefreshCollection();
+            RefreshLibrary();
             StatusMessage = "Group dissolved.";
         }
         catch (Exception ex)
@@ -837,7 +1050,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             _romSetManagementService.RemoveFileFromSet(setId, SelectedCollectionSetMember.FileId);
-            RefreshCollection();
+            RefreshLibrary();
             StatusMessage = $"Removed '{SelectedCollectionSetMember.Filename}' from the group.";
         }
         catch (Exception ex)
@@ -860,7 +1073,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             _romSetManagementService.ConvertSetToManual(setId);
-            RefreshCollection();
+            RefreshLibrary();
             StatusMessage = "Group locked as manual and will persist across scans.";
         }
         catch (Exception ex)
@@ -874,67 +1087,54 @@ public partial class MainViewModel : ObservableObject
         && SelectedCollectionEntry.SetType == RomSetType.Folder
         && SelectedCollectionEntry.RomSetSource != RomSetSource.Manual;
 
-    private void LoadScanLocations(long platformId)
+    private void LoadCollectionPlatformFolders(long collectionId)
     {
-        _suppressScanLocationUpdate = true;
-        ScanLocations.Clear();
+        _suppressFolderUpdate = true;
+        CollectionPlatformFolders.Clear();
 
-        foreach (var location in _scanLocationService.GetScanLocations(platformId))
+        foreach (var folder in _collectionService.GetPlatformFolders(collectionId))
         {
-            ScanLocations.Add(CreateScanLocationViewModel(location));
+            var platform = _platformService.GetPlatform(folder.PlatformId);
+            CollectionPlatformFolders.Add(new CollectionPlatformFolderViewModel(OnCollectionPlatformFolderChanged)
+            {
+                Id = folder.Id,
+                CollectionId = folder.CollectionId,
+                PlatformId = folder.PlatformId,
+                PlatformName = platform?.Name ?? $"Platform {folder.PlatformId}",
+                RelativeFolderPath = folder.RelativeFolderPath,
+                Priority = folder.Priority,
+                IsEnabled = folder.Enabled,
+                TierHint = folder.TierHint
+            });
         }
 
-        SelectedScanLocation = null;
-        _suppressScanLocationUpdate = false;
+        SelectedCollectionPlatformFolder = null;
+        _suppressFolderUpdate = false;
         NotifyScanCommandStates();
     }
 
-    private void ClearScanLocations()
+    private void OnCollectionPlatformFolderChanged(CollectionPlatformFolderViewModel viewModel)
     {
-        _suppressScanLocationUpdate = true;
-        ScanLocations.Clear();
-        SelectedScanLocation = null;
-        _suppressScanLocationUpdate = false;
-    }
-
-    private ScanLocationViewModel CreateScanLocationViewModel(ROMerator.Data.Entities.ScanLocation location)
-    {
-        var viewModel = new ScanLocationViewModel(OnScanLocationChanged)
-        {
-            Id = location.Id,
-            PlatformId = location.PlatformId,
-            Path = location.Path,
-            Description = location.Description,
-            Priority = location.Priority,
-            IsEnabled = location.Enabled,
-            TierHint = location.TierHint
-        };
-
-        return viewModel;
-    }
-
-    private void OnScanLocationChanged(ScanLocationViewModel viewModel)
-    {
-        if (_suppressScanLocationUpdate)
+        if (_suppressFolderUpdate)
         {
             return;
         }
 
         try
         {
-            _scanLocationService.UpdateScanLocation(
+            _collectionService.UpdatePlatformFolder(
                 viewModel.Id,
                 viewModel.Priority,
                 viewModel.IsEnabled,
-                viewModel.TierHint,
-                viewModel.Description);
-            StatusMessage = $"Updated scan folder for '{EditorName}'";
+                viewModel.TierHint);
+            StatusMessage = $"Updated platform folder for '{CollectionEditorName}'";
+            NotifyScanCommandStates();
         }
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Update Scan Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
-            LoadScanLocations(EditorId);
+            MessageBox.Show(ex.Message, "Update Platform Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadCollectionPlatformFolders(CollectionEditorId);
         }
     }
 
@@ -954,15 +1154,34 @@ public partial class MainViewModel : ObservableObject
         NotifyScanCommandStates();
     }
 
-    private static PlatformListItemViewModel CreatePlatformListItem(long id, string name) =>
-        new()
+    private void RefreshCollectionList(long? selectId = null)
+    {
+        RomCollections.Clear();
+        foreach (var collection in _collectionService.GetAllCollections())
         {
-            Id = id,
-            Name = name
-        };
+            RomCollections.Add(new RomCollectionListItemViewModel
+            {
+                Id = collection.Id,
+                Name = collection.Name
+            });
+        }
+
+        if (selectId is not null)
+        {
+            SelectedRomCollection = RomCollections.FirstOrDefault(collection => collection.Id == selectId.Value);
+        }
+
+        NotifyScanCommandStates();
+    }
+
+    private static PlatformListItemViewModel CreatePlatformListItem(long id, string name) =>
+        new() { Id = id, Name = name };
 
     private PlatformListItemViewModel? GetPlatformListItem(long platformId) =>
         Platforms.FirstOrDefault(platform => platform.Id == platformId);
+
+    private RomCollectionListItemViewModel? GetCollectionListItem(long collectionId) =>
+        RomCollections.FirstOrDefault(collection => collection.Id == collectionId);
 
     private void SetPlatformScanStatus(long platformId, PlatformScanStatus status)
     {
@@ -970,6 +1189,15 @@ public partial class MainViewModel : ObservableObject
         if (platform is not null)
         {
             platform.ScanStatus = status;
+        }
+    }
+
+    private void SetCollectionScanStatus(long collectionId, PlatformScanStatus status)
+    {
+        var collection = GetCollectionListItem(collectionId);
+        if (collection is not null)
+        {
+            collection.ScanStatus = status;
         }
     }
 
@@ -981,20 +1209,46 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool HasScannableScanFolders(long platformId) =>
-        _scanLocationService
-            .GetScanLocations(platformId)
-            .Any(location => location.Enabled);
-
-    private void ClearEditor()
+    private void ResetAllCollectionScanStatuses()
     {
-        IsEditing = false;
-        EditorId = 0;
-        EditorName = string.Empty;
-        EditorSlug = string.Empty;
-        EditorCuratedPath = string.Empty;
-        EditorArchivePath = string.Empty;
-        ClearScanLocations();
+        foreach (var collection in RomCollections)
+        {
+            collection.ScanStatus = PlatformScanStatus.None;
+        }
+    }
+
+    private bool HasScannableCollection(long collectionId) =>
+        _collectionService.GetPlatformFolders(collectionId).Any(folder => folder.Enabled);
+
+    private bool HasScannablePlatformFolders(long platformId) =>
+        _collectionService.GetEnabledFoldersForPlatform(platformId).Count > 0;
+
+    private void ClearPlatformEditor()
+    {
+        IsPlatformEditing = false;
+        PlatformEditorId = 0;
+        PlatformEditorName = string.Empty;
+        PlatformEditorSlug = string.Empty;
+        PlatformEditorCuratedPath = string.Empty;
+        PlatformEditorArchivePath = string.Empty;
+        PlatformCollectionsSummary = string.Empty;
+        ClearLibrary();
+    }
+
+    private void ClearCollectionEditor()
+    {
+        IsCollectionEditing = false;
+        CollectionEditorId = 0;
+        CollectionEditorName = string.Empty;
+        CollectionEditorRootPath = string.Empty;
+        CollectionEditorDescription = string.Empty;
+        CollectionEditorEnabled = true;
+        CollectionPlatformFolders.Clear();
+        ClearLibrary();
+    }
+
+    private void ClearLibrary()
+    {
         CollectionEntries.Clear();
         CollectionSetMembers.Clear();
         CollectionSetDetailText = string.Empty;

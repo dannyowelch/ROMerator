@@ -1,4 +1,4 @@
-using ROMerator.Core.ScanLocations;
+using ROMerator.Core.RomCollections;
 using ROMerator.Data.Entities;
 using ROMerator.Data.Enums;
 using ROMerator.Data.Repositories;
@@ -7,30 +7,41 @@ namespace ROMerator.Core.Scanning;
 
 public sealed class RomSetGroupingService
 {
-    private readonly ScanLocationService _scanLocationService;
+    private readonly RomCollectionService _collectionService;
     private readonly IGameFileRepository _gameFileRepository;
     private readonly IRomSetRepository _romSetRepository;
 
     public RomSetGroupingService(
-        ScanLocationService scanLocationService,
+        RomCollectionService collectionService,
         IGameFileRepository gameFileRepository,
         IRomSetRepository romSetRepository)
     {
-        _scanLocationService = scanLocationService;
+        _collectionService = collectionService;
         _gameFileRepository = gameFileRepository;
         _romSetRepository = romSetRepository;
     }
 
-    public async Task<int> RebuildForPlatformAsync(long platformId, CancellationToken cancellationToken = default)
+    public async Task<int> RebuildForCollectionPlatformAsync(
+        long collectionId,
+        long platformId,
+        CancellationToken cancellationToken = default)
     {
-        var platformFiles = _gameFileRepository.GetByPlatformId(platformId, includeMissing: false);
-        var scanLocationPaths = _scanLocationService
-            .GetScanLocations(platformId)
-            .ToDictionary(location => location.Id, location => location.Path);
+        var collection = _collectionService.GetCollection(collectionId)
+            ?? throw new InvalidOperationException($"Collection {collectionId} was not found.");
+
+        var platformFiles = _gameFileRepository.GetByPlatformId(platformId, includeMissing: false)
+            .Where(item => item.File.CollectionId == collectionId)
+            .ToList();
+
+        var folderRoots = _collectionService.GetPlatformFolders(collectionId)
+            .Where(folder => folder.PlatformId == platformId)
+            .ToDictionary(
+                folder => folder.Id,
+                folder => _collectionService.ResolvePlatformFolderAbsolutePath(collection, folder));
 
         var manualSets = _romSetRepository
             .GetByPlatformId(platformId)
-            .Where(set => set.Source == RomSetSource.Manual)
+            .Where(set => set.CollectionId == collectionId && set.Source == RomSetSource.Manual)
             .ToList();
 
         var reservedFileIds = manualSets
@@ -38,7 +49,7 @@ public sealed class RomSetGroupingService
             .ToHashSet();
 
         var pathIndex = platformFiles.ToDictionary(
-            item => item.File.AbsolutePath,
+            item => CollectionPathResolver.ResolveAbsolutePath(collection.RootPath, item.File.RelativePath),
             item => item.File,
             StringComparer.OrdinalIgnoreCase);
 
@@ -46,25 +57,22 @@ public sealed class RomSetGroupingService
         var claimedFileIds = new HashSet<long>(reservedFileIds);
         var claimedArchiveIds = new HashSet<long>();
 
-        BuildFolderSets(platformFiles, scanLocationPaths, sets, claimedFileIds);
-        BuildLooseCueSets(platformFiles, scanLocationPaths, pathIndex, sets, claimedFileIds);
-        await BuildArchiveCueSetsAsync(
-            platformFiles,
-            sets,
-            claimedArchiveIds,
-            cancellationToken);
+        BuildFolderSets(collection, platformFiles, folderRoots, sets, claimedFileIds);
+        BuildLooseCueSets(collection, platformFiles, folderRoots, pathIndex, sets, claimedFileIds);
+        await BuildArchiveCueSetsAsync(platformFiles, collection, sets, claimedArchiveIds, cancellationToken);
 
-        _romSetRepository.ReplaceAutoPlatformSets(platformId, sets);
+        _romSetRepository.ReplaceAutoCollectionPlatformSets(collectionId, platformId, sets);
         return manualSets.Count + sets.Count;
     }
 
     private static void BuildFolderSets(
+        RomCollection collection,
         IReadOnlyList<PlatformGameFile> platformFiles,
-        IReadOnlyDictionary<long, string> scanLocationPaths,
+        IReadOnlyDictionary<long, string> folderRoots,
         ICollection<RomSetUpsert> sets,
         ISet<long> claimedFileIds)
     {
-        foreach (var candidate in FolderSetDetector.Detect(platformFiles, scanLocationPaths, claimedFileIds))
+        foreach (var candidate in FolderSetDetector.Detect(collection, platformFiles, folderRoots, claimedFileIds))
         {
             if (candidate.MemberFiles.Any(file => claimedFileIds.Contains(file.Id)))
             {
@@ -84,7 +92,7 @@ public sealed class RomSetGroupingService
                 SetType = RomSetType.Folder,
                 PrimaryFileId = candidate.PrimaryFile.Id,
                 DisplayTitle = candidate.DisplayTitle,
-                FolderPath = candidate.FolderPath,
+                FolderPath = candidate.FolderRelativePath,
                 Source = RomSetSource.Auto,
                 Members = members
             });
@@ -97,8 +105,9 @@ public sealed class RomSetGroupingService
     }
 
     private static void BuildLooseCueSets(
+        RomCollection collection,
         IReadOnlyList<PlatformGameFile> platformFiles,
-        IReadOnlyDictionary<long, string> scanLocationPaths,
+        IReadOnlyDictionary<long, string> folderRoots,
         IReadOnlyDictionary<string, GameFile> pathIndex,
         ICollection<RomSetUpsert> sets,
         ISet<long> claimedFileIds)
@@ -106,10 +115,12 @@ public sealed class RomSetGroupingService
         foreach (var platformFile in platformFiles)
         {
             var cueFile = platformFile.File;
+            var cueAbsolutePath = CollectionPathResolver.ResolveAbsolutePath(collection.RootPath, cueFile.RelativePath);
+
             if (claimedFileIds.Contains(cueFile.Id)
                 || cueFile.ContainerType != ContainerType.None
                 || !IsCueExtension(cueFile.Extension)
-                || !File.Exists(cueFile.AbsolutePath))
+                || !File.Exists(cueAbsolutePath))
             {
                 continue;
             }
@@ -117,21 +128,21 @@ public sealed class RomSetGroupingService
             string cueContent;
             try
             {
-                cueContent = File.ReadAllText(cueFile.AbsolutePath);
+                cueContent = File.ReadAllText(cueAbsolutePath);
             }
             catch
             {
                 continue;
             }
 
-            var companions = ResolveLooseCompanions(cueFile, cueContent, pathIndex, claimedFileIds);
+            var companions = ResolveLooseCompanions(cueFile, cueAbsolutePath, cueContent, pathIndex, claimedFileIds);
             if (companions.Count == 0)
             {
                 continue;
             }
 
-            scanLocationPaths.TryGetValue(cueFile.ScanLocationId ?? 0, out var scanLocationPath);
-            var displayTitle = RomSetTitleResolver.ResolveLooseCueSet(cueFile, scanLocationPath);
+            folderRoots.TryGetValue(cueFile.CollectionPlatformFolderId, out var scanRoot);
+            var displayTitle = RomSetTitleResolver.ResolveLooseCueSet(cueFile, scanRoot, collection.RootPath);
             var members = new List<RomSetMemberUpsert>
             {
                 new() { FileId = cueFile.Id, Role = "primary" }
@@ -158,6 +169,7 @@ public sealed class RomSetGroupingService
 
     private static List<GameFile> ResolveLooseCompanions(
         GameFile cueFile,
+        string cueAbsolutePath,
         string cueContent,
         IReadOnlyDictionary<string, GameFile> pathIndex,
         ISet<long> claimedFileIds)
@@ -166,7 +178,7 @@ public sealed class RomSetGroupingService
 
         foreach (var referencedFile in CueSheetParser.ParseReferencedFiles(cueContent))
         {
-            var companionPath = CueSheetParser.ResolveCompanionPath(cueFile.AbsolutePath, referencedFile);
+            var companionPath = CueSheetParser.ResolveCompanionPath(cueAbsolutePath, referencedFile);
             if (!pathIndex.TryGetValue(companionPath, out var companion)
                 || companion.Id == cueFile.Id
                 || claimedFileIds.Contains(companion.Id))
@@ -182,6 +194,7 @@ public sealed class RomSetGroupingService
 
     private async Task BuildArchiveCueSetsAsync(
         IReadOnlyList<PlatformGameFile> platformFiles,
+        RomCollection collection,
         ICollection<RomSetUpsert> sets,
         ISet<long> claimedArchiveIds,
         CancellationToken cancellationToken)
@@ -195,6 +208,10 @@ public sealed class RomSetGroupingService
                 continue;
             }
 
+            var containerAbsolutePath = CollectionPathResolver.ResolveAbsolutePath(
+                collection.RootPath,
+                container.RelativePath);
+
             var archiveEntries = _gameFileRepository.GetArchiveEntries(container.Id);
             var cueEntries = archiveEntries
                 .Where(entry => IsCueExtension(Path.GetExtension(entry.InnerPath)))
@@ -205,7 +222,7 @@ public sealed class RomSetGroupingService
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var cueContent = await ArchiveCueReader.TryReadCueContentAsync(
-                    container.AbsolutePath,
+                    containerAbsolutePath,
                     cueEntry.InnerPath,
                     cancellationToken);
 

@@ -3,9 +3,9 @@ using System.Windows.Controls;
 using ROMerator.Core.Collection;
 using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
-using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Repositories;
 using ROMerator.Data.Seeding;
@@ -25,40 +25,42 @@ public partial class MainWindow : Window
 
         var connectionFactory = new SqliteConnectionFactory(databasePath);
         var platformRepository = new PlatformRepository(connectionFactory);
-        var scanLocationRepository = new ScanLocationRepository(connectionFactory);
+        var romCollectionRepository = new RomCollectionRepository(connectionFactory);
+        var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
         var globalOptionsRepository = new GlobalOptionsRepository(connectionFactory);
         var platformSeeder = new PlatformSeeder(platformRepository);
         var platformService = new PlatformService(platformRepository, platformSeeder);
-        var scanLocationService = new ScanLocationService(scanLocationRepository);
+        var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
         var globalOptionsService = new GlobalOptionsService(globalOptionsRepository);
-        var bulkImportService = new BulkScanFolderImportService(platformService, scanLocationService);
+        var importService = new RomCollectionImportService(platformService, collectionService);
         var romSetGroupingService = new RomSetGroupingService(
-            scanLocationService,
+            collectionService,
             gameFileRepository,
             romSetRepository);
         var scanService = new ScanService(
             platformService,
-            scanLocationService,
+            collectionService,
             gameFileRepository,
             romSetGroupingService,
             globalOptionsService);
-        var collectionService = new CollectionService(gameFileRepository, romSetRepository);
+        var libraryService = new PlatformLibraryService(gameFileRepository, romSetRepository);
         var romSetManagementService = new RomSetManagementService(romSetRepository, gameFileRepository);
         var folderPicker = new WindowsFolderPicker();
         platformService.EnsureDefaultPlatformsSeeded();
 
         var viewModel = new MainViewModel(
             platformService,
-            scanLocationService,
-            scanService,
             collectionService,
+            scanService,
+            libraryService,
             romSetManagementService,
             globalOptionsService,
             folderPicker,
-            new BulkImportWizardLauncher(bulkImportService, platformService, folderPicker));
+            new BulkImportWizardLauncher(importService, platformService, folderPicker));
         viewModel.SetDatabasePath(databasePath);
+        viewModel.LoadRomCollections();
         viewModel.LoadPlatforms();
 
         DataContext = viewModel;

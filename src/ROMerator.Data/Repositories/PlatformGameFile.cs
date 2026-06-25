@@ -6,9 +6,11 @@ public sealed class PlatformGameFile
 {
     public required GameFile File { get; init; }
 
-    public string? ScanLocationPath { get; init; }
+    public required string CollectionName { get; init; }
 
-    public string? ScanLocationDescription { get; init; }
+    public required string CollectionRootPath { get; init; }
+
+    public string? PlatformName { get; init; }
 
     public int ArchiveEntryCount { get; init; }
 }

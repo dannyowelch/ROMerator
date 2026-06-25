@@ -11,16 +11,28 @@ CREATE TABLE IF NOT EXISTS platforms (
     updated_at              TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS scan_locations (
+CREATE TABLE IF NOT EXISTS collections (
     id              INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    platform_id     INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
-    path            TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    root_path       TEXT NOT NULL,
     description     TEXT NOT NULL DEFAULT '',
-    priority        INTEGER NOT NULL DEFAULT 0,
     enabled         INTEGER NOT NULL DEFAULT 1,
-    tier_hint       TEXT NOT NULL DEFAULT 'neutral',
+    last_scanned_at TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (platform_id, path)
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS collection_platform_folders (
+    id                      INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    collection_id           INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    platform_id             INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
+    relative_folder_path    TEXT NOT NULL,
+    priority                INTEGER NOT NULL DEFAULT 0,
+    enabled                 INTEGER NOT NULL DEFAULT 1,
+    tier_hint               TEXT NOT NULL DEFAULT 'neutral',
+    created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (collection_id, relative_folder_path),
+    UNIQUE (collection_id, platform_id)
 );
 
 CREATE TABLE IF NOT EXISTS dat_sets (
@@ -46,19 +58,20 @@ CREATE TABLE IF NOT EXISTS dat_entries (
 );
 
 CREATE TABLE IF NOT EXISTS files (
-    id                  INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    platform_id         INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
-    scan_location_id    INTEGER REFERENCES scan_locations(id) ON DELETE SET NULL,
-    absolute_path       TEXT NOT NULL,
-    filename            TEXT NOT NULL,
-    extension           TEXT,
-    size                INTEGER NOT NULL,
-    mtime_utc           TEXT NOT NULL,
-    sha1                TEXT,
-    container_type      TEXT NOT NULL DEFAULT 'none',
-    status              TEXT NOT NULL DEFAULT 'active',
-    last_scanned_at     TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (platform_id, absolute_path)
+    id                              INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    collection_id                   INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    platform_id                     INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
+    collection_platform_folder_id   INTEGER NOT NULL REFERENCES collection_platform_folders(id) ON DELETE CASCADE,
+    relative_path                   TEXT NOT NULL,
+    filename                        TEXT NOT NULL,
+    extension                       TEXT,
+    size                            INTEGER NOT NULL,
+    mtime_utc                       TEXT NOT NULL,
+    sha1                            TEXT,
+    container_type                  TEXT NOT NULL DEFAULT 'none',
+    status                          TEXT NOT NULL DEFAULT 'active',
+    last_scanned_at                 TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (collection_id, relative_path)
 );
 
 CREATE TABLE IF NOT EXISTS archive_entries (
@@ -72,6 +85,7 @@ CREATE TABLE IF NOT EXISTS archive_entries (
 
 CREATE TABLE IF NOT EXISTS rom_sets (
     id                  INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    collection_id       INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     platform_id         INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
     set_type            TEXT NOT NULL DEFAULT 'single',
     primary_file_id     INTEGER REFERENCES files(id) ON DELETE SET NULL,
@@ -136,12 +150,17 @@ CREATE TABLE IF NOT EXISTS consolidation_records (
     copied_at       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_files_collection ON files(collection_id);
 CREATE INDEX IF NOT EXISTS idx_files_platform ON files(platform_id);
+CREATE INDEX IF NOT EXISTS idx_files_collection_relative ON files(collection_id, relative_path);
 CREATE INDEX IF NOT EXISTS idx_files_sha1 ON files(sha1);
 CREATE INDEX IF NOT EXISTS idx_files_status ON files(status);
 CREATE INDEX IF NOT EXISTS idx_archive_entries_container ON archive_entries(container_file_id);
 CREATE INDEX IF NOT EXISTS idx_rom_sets_platform ON rom_sets(platform_id);
+CREATE INDEX IF NOT EXISTS idx_rom_sets_collection ON rom_sets(collection_id);
 CREATE INDEX IF NOT EXISTS idx_duplicate_groups_platform ON duplicate_groups(platform_id);
+CREATE INDEX IF NOT EXISTS idx_collection_platform_folders_collection ON collection_platform_folders(collection_id);
+CREATE INDEX IF NOT EXISTS idx_collection_platform_folders_platform ON collection_platform_folders(platform_id);
 
 CREATE TABLE IF NOT EXISTS global_options (
     id              INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),

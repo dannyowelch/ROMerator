@@ -6,40 +6,40 @@ namespace ROMerator.Data.Repositories;
 
 public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory) : IGameFileRepository
 {
-    public GameFile? GetByAbsolutePath(long platformId, string absolutePath)
+    public GameFile? GetByRelativePath(long collectionId, string relativePath)
     {
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, platform_id, scan_location_id, absolute_path, filename, extension,
-                   size, mtime_utc, sha1, container_type, status, last_scanned_at
+            SELECT id, collection_id, platform_id, collection_platform_folder_id, relative_path,
+                   filename, extension, size, mtime_utc, sha1, container_type, status, last_scanned_at
             FROM files
-            WHERE platform_id = $platformId AND absolute_path = $absolutePath;
+            WHERE collection_id = $collectionId AND relative_path = $relativePath;
             """;
-        command.Parameters.AddWithValue("$platformId", platformId);
-        command.Parameters.AddWithValue("$absolutePath", absolutePath);
+        command.Parameters.AddWithValue("$collectionId", collectionId);
+        command.Parameters.AddWithValue("$relativePath", relativePath);
 
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadGameFile(reader) : null;
     }
 
-    public IReadOnlyList<string> GetActivePaths(long platformId, long scanLocationId)
+    public IReadOnlyList<string> GetActiveRelativePaths(long collectionId, long collectionPlatformFolderId)
     {
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT absolute_path
+            SELECT relative_path
             FROM files
-            WHERE platform_id = $platformId
-              AND scan_location_id = $scanLocationId
+            WHERE collection_id = $collectionId
+              AND collection_platform_folder_id = $collectionPlatformFolderId
               AND status = 'active';
             """;
-        command.Parameters.AddWithValue("$platformId", platformId);
-        command.Parameters.AddWithValue("$scanLocationId", scanLocationId);
+        command.Parameters.AddWithValue("$collectionId", collectionId);
+        command.Parameters.AddWithValue("$collectionPlatformFolderId", collectionPlatformFolderId);
 
         var paths = new List<string>();
         using var reader = command.ExecuteReader();
@@ -53,7 +53,7 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
 
     public GameFileUpsertOutcome Upsert(GameFileUpsert file)
     {
-        var existing = GetByAbsolutePath(file.PlatformId, file.AbsolutePath);
+        var existing = GetByRelativePath(file.CollectionId, file.RelativePath);
         if (existing is null)
         {
             var fileId = Insert(file);
@@ -102,10 +102,13 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         transaction.Commit();
     }
 
-    public int MarkMissing(long platformId, long scanLocationId, IReadOnlySet<string> activePaths)
+    public int MarkMissing(
+        long collectionId,
+        long collectionPlatformFolderId,
+        IReadOnlySet<string> activeRelativePaths)
     {
-        var existingPaths = GetActivePaths(platformId, scanLocationId);
-        var missingPaths = existingPaths.Where(path => !activePaths.Contains(path)).ToList();
+        var existingPaths = GetActiveRelativePaths(collectionId, collectionPlatformFolderId);
+        var missingPaths = existingPaths.Where(path => !activeRelativePaths.Contains(path)).ToList();
         if (missingPaths.Count == 0)
         {
             return 0;
@@ -123,13 +126,13 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             command.CommandText = """
                 UPDATE files
                 SET status = 'missing', last_scanned_at = datetime('now')
-                WHERE platform_id = $platformId
-                  AND scan_location_id = $scanLocationId
-                  AND absolute_path = $absolutePath;
+                WHERE collection_id = $collectionId
+                  AND collection_platform_folder_id = $collectionPlatformFolderId
+                  AND relative_path = $relativePath;
                 """;
-            command.Parameters.AddWithValue("$platformId", platformId);
-            command.Parameters.AddWithValue("$scanLocationId", scanLocationId);
-            command.Parameters.AddWithValue("$absolutePath", path);
+            command.Parameters.AddWithValue("$collectionId", collectionId);
+            command.Parameters.AddWithValue("$collectionPlatformFolderId", collectionPlatformFolderId);
+            command.Parameters.AddWithValue("$relativePath", path);
             marked += command.ExecuteNonQuery();
         }
 
@@ -137,61 +140,23 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return marked;
     }
 
-    public IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false)
-    {
-        using var connection = connectionFactory.CreateConnection();
-        connection.Open();
-
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT f.id, f.platform_id, f.scan_location_id, f.absolute_path, f.filename, f.extension,
-                   f.size, f.mtime_utc, f.sha1, f.container_type, f.status, f.last_scanned_at,
-                   sl.path,
-                   sl.description,
-                   (SELECT COUNT(*) FROM archive_entries ae WHERE ae.container_file_id = f.id) AS archive_entry_count
-            FROM files f
-            LEFT JOIN scan_locations sl ON f.scan_location_id = sl.id
+    public IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false) =>
+        QueryPlatformGameFiles(
+            """
             WHERE f.platform_id = $platformId
             ORDER BY f.filename COLLATE NOCASE;
-            """;
-        command.Parameters.AddWithValue("$platformId", platformId);
+            """,
+            command => command.Parameters.AddWithValue("$platformId", platformId),
+            includeMissing);
 
-        var results = new List<PlatformGameFile>();
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var file = new GameFile
-            {
-                Id = reader.GetInt64(0),
-                PlatformId = reader.GetInt64(1),
-                ScanLocationId = reader.IsDBNull(2) ? null : reader.GetInt64(2),
-                AbsolutePath = reader.GetString(3),
-                Filename = reader.GetString(4),
-                Extension = reader.IsDBNull(5) ? null : reader.GetString(5),
-                Size = reader.GetInt64(6),
-                MtimeUtc = DateTime.Parse(reader.GetString(7)),
-                Sha1 = reader.IsDBNull(8) ? null : reader.GetString(8),
-                ContainerType = ParseContainerType(reader.GetString(9)),
-                Status = reader.GetString(10) == "missing" ? FileStatus.Missing : FileStatus.Active,
-                LastScannedAt = DateTime.Parse(reader.GetString(11))
-            };
-
-            if (!includeMissing && file.Status == FileStatus.Missing)
-            {
-                continue;
-            }
-
-            results.Add(new PlatformGameFile
-            {
-                File = file,
-                ScanLocationPath = reader.IsDBNull(12) ? null : reader.GetString(12),
-                ScanLocationDescription = reader.IsDBNull(13) ? null : reader.GetString(13),
-                ArchiveEntryCount = reader.GetInt32(14)
-            });
-        }
-
-        return results;
-    }
+    public IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false) =>
+        QueryPlatformGameFiles(
+            """
+            WHERE f.collection_id = $collectionId
+            ORDER BY f.filename COLLATE NOCASE;
+            """,
+            command => command.Parameters.AddWithValue("$collectionId", collectionId),
+            includeMissing);
 
     public IReadOnlyList<ArchiveEntry> GetArchiveEntries(long containerFileId)
     {
@@ -224,6 +189,54 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return entries;
     }
 
+    private IReadOnlyList<PlatformGameFile> QueryPlatformGameFiles(
+        string whereClause,
+        Action<SqliteCommand> configure,
+        bool includeMissing)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT f.id, f.collection_id, f.platform_id, f.collection_platform_folder_id, f.relative_path,
+                   f.filename, f.extension, f.size, f.mtime_utc, f.sha1, f.container_type, f.status,
+                   f.last_scanned_at,
+                   c.name,
+                   c.root_path,
+                   p.name,
+                   (SELECT COUNT(*) FROM archive_entries ae WHERE ae.container_file_id = f.id) AS archive_entry_count
+            FROM files f
+            INNER JOIN collections c ON c.id = f.collection_id
+            INNER JOIN platforms p ON p.id = f.platform_id
+            {whereClause}
+            """;
+        configure(command);
+
+        var results = new List<PlatformGameFile>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var file = ReadGameFile(reader);
+
+            if (!includeMissing && file.Status == FileStatus.Missing)
+            {
+                continue;
+            }
+
+            results.Add(new PlatformGameFile
+            {
+                File = file,
+                CollectionName = reader.GetString(13),
+                CollectionRootPath = reader.GetString(14),
+                PlatformName = reader.GetString(15),
+                ArchiveEntryCount = reader.GetInt32(16)
+            });
+        }
+
+        return results;
+    }
+
     private long Insert(GameFileUpsert file)
     {
         using var connection = connectionFactory.CreateConnection();
@@ -232,11 +245,11 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO files (
-                platform_id, scan_location_id, absolute_path, filename, extension,
-                size, mtime_utc, sha1, container_type, status, last_scanned_at)
+                collection_id, platform_id, collection_platform_folder_id, relative_path,
+                filename, extension, size, mtime_utc, sha1, container_type, status, last_scanned_at)
             VALUES (
-                $platformId, $scanLocationId, $absolutePath, $filename, $extension,
-                $size, $mtimeUtc, $sha1, $containerType, 'active', datetime('now'));
+                $collectionId, $platformId, $collectionPlatformFolderId, $relativePath,
+                $filename, $extension, $size, $mtimeUtc, $sha1, $containerType, 'active', datetime('now'));
             SELECT last_insert_rowid();
             """;
         AddUpsertParameters(command, file);
@@ -251,7 +264,7 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE files
-            SET scan_location_id = $scanLocationId,
+            SET collection_platform_folder_id = $collectionPlatformFolderId,
                 filename = $filename,
                 extension = $extension,
                 size = $size,
@@ -284,9 +297,10 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
 
     private static void AddUpsertParameters(SqliteCommand command, GameFileUpsert file)
     {
+        command.Parameters.AddWithValue("$collectionId", file.CollectionId);
         command.Parameters.AddWithValue("$platformId", file.PlatformId);
-        command.Parameters.AddWithValue("$scanLocationId", file.ScanLocationId);
-        command.Parameters.AddWithValue("$absolutePath", file.AbsolutePath);
+        command.Parameters.AddWithValue("$collectionPlatformFolderId", file.CollectionPlatformFolderId);
+        command.Parameters.AddWithValue("$relativePath", file.RelativePath);
         command.Parameters.AddWithValue("$filename", file.Filename);
         command.Parameters.AddWithValue("$extension", (object?)file.Extension ?? DBNull.Value);
         command.Parameters.AddWithValue("$size", file.Size);
@@ -308,17 +322,18 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return new GameFile
         {
             Id = reader.GetInt64(0),
-            PlatformId = reader.GetInt64(1),
-            ScanLocationId = reader.IsDBNull(2) ? null : reader.GetInt64(2),
-            AbsolutePath = reader.GetString(3),
-            Filename = reader.GetString(4),
-            Extension = reader.IsDBNull(5) ? null : reader.GetString(5),
-            Size = reader.GetInt64(6),
-            MtimeUtc = DateTime.Parse(reader.GetString(7)),
-            Sha1 = reader.IsDBNull(8) ? null : reader.GetString(8),
-            ContainerType = ParseContainerType(reader.GetString(9)),
-            Status = reader.GetString(10) == "missing" ? FileStatus.Missing : FileStatus.Active,
-            LastScannedAt = DateTime.Parse(reader.GetString(11))
+            CollectionId = reader.GetInt64(1),
+            PlatformId = reader.GetInt64(2),
+            CollectionPlatformFolderId = reader.GetInt64(3),
+            RelativePath = reader.GetString(4),
+            Filename = reader.GetString(5),
+            Extension = reader.IsDBNull(6) ? null : reader.GetString(6),
+            Size = reader.GetInt64(7),
+            MtimeUtc = DateTime.Parse(reader.GetString(8)),
+            Sha1 = reader.IsDBNull(9) ? null : reader.GetString(9),
+            ContainerType = ParseContainerType(reader.GetString(10)),
+            Status = reader.GetString(11) == "missing" ? FileStatus.Missing : FileStatus.Active,
+            LastScannedAt = DateTime.Parse(reader.GetString(12))
         };
     }
 

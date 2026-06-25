@@ -1,8 +1,8 @@
 <Window x:Class="ROMerator.Desktop.Views.BulkImportWizardWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Import Scan Folders"
-        Height="660"
+        Title="Import Collection"
+        Height="700"
         Width="960"
         MinHeight="480"
         MinWidth="760"
@@ -15,16 +15,17 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="Bulk Import Scan Folders"
+            <TextBlock Text="Import Collection"
                        FontSize="18"
                        FontWeight="SemiBold" />
-            <TextBlock Text="Select a parent folder containing platform subfolders (for example, an ES-DE ROMs directory or LaunchBox Games folder). Folder names are matched to platform names and ES-DE folder names."
+            <TextBlock Text="Select a root folder containing platform subfolders (for example, an ES-DE ROMs directory or LaunchBox Games folder). A collection will be created and scanned in the background."
                        TextWrapping="Wrap"
                        Foreground="{StaticResource Brush.Subtext}"
                        Margin="0,6,0,0" />
@@ -37,7 +38,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0"
-                       Text="Parent folder"
+                       Text="Root folder"
                        Style="{StaticResource FieldLabel}"
                        VerticalAlignment="Center"
                        Margin="0,0,12,0" />
@@ -58,21 +59,35 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0"
-                       Text="Location"
+                       Text="Collection name"
                        Style="{StaticResource FieldLabel}"
                        VerticalAlignment="Center"
                        Margin="0,0,12,0" />
             <TextBox Grid.Column="1"
-                     Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Label for where this collection lives (e.g. 128GB SD card, NAS ROM share, external USB drive)" />
+                     Text="{Binding CollectionName, UpdateSourceTrigger=PropertyChanged}" />
         </Grid>
 
-        <TextBlock Grid.Row="3"
+        <Grid Grid.Row="3" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="Description"
+                       Style="{StaticResource FieldLabel}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0" />
+            <TextBox Grid.Column="1"
+                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Optional label for where this collection lives (e.g. 128GB SD card, NAS ROM share)" />
+        </Grid>
+
+        <TextBlock Grid.Row="4"
                    Text="{Binding SummaryText}"
                    Foreground="{StaticResource Brush.Subtext}"
                    Margin="0,0,0,8" />
 
-        <DataGrid Grid.Row="4"
+        <DataGrid Grid.Row="5"
                   ItemsSource="{Binding Rows}"
                   AutoGenerateColumns="False"
                   CanUserAddRows="False"
@@ -109,13 +124,13 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <TextBlock Grid.Row="5"
+        <TextBlock Grid.Row="6"
                    Text="{Binding StatusMessage}"
                    Foreground="{StaticResource Brush.Warning}"
                    Margin="0,8,0,8"
                    TextWrapping="Wrap" />
 
-        <StackPanel Grid.Row="6"
+        <StackPanel Grid.Row="7"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right">
             <Button Content="Import"

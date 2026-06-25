@@ -5,7 +5,7 @@ namespace ROMerator.Data;
 
 public static class DatabaseInitializer
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 2;
 
     public static void Initialize(string databasePath)
     {
@@ -15,6 +15,25 @@ public static class DatabaseInitializer
             Directory.CreateDirectory(directory);
         }
 
+        var databaseExists = File.Exists(databasePath);
+        var appliedVersion = databaseExists ? GetAppliedVersion(databasePath) : 0;
+
+        if (appliedVersion != CurrentSchemaVersion)
+        {
+            SqliteConnection.ClearAllPools();
+
+            if (databaseExists)
+            {
+                File.Delete(databasePath);
+            }
+
+            CreateFreshDatabase(databasePath);
+            return;
+        }
+    }
+
+    private static void CreateFreshDatabase(string databasePath)
+    {
         using var connection = new SqliteConnection($"Data Source={databasePath}");
         connection.Open();
 
@@ -27,48 +46,28 @@ public static class DatabaseInitializer
             """;
         versionCommand.ExecuteNonQuery();
 
-        var appliedVersion = GetAppliedVersion(connection);
-        if (appliedVersion < 1)
-        {
-            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.initial.sql"));
-            SetSchemaVersion(connection, CurrentSchemaVersion);
-            return;
-        }
-
-        if (appliedVersion < 2)
-        {
-            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v2.sql"));
-            SetSchemaVersion(connection, 2);
-            appliedVersion = 2;
-        }
-
-        if (appliedVersion < 3)
-        {
-            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v3.sql"));
-            SetSchemaVersion(connection, 3);
-            appliedVersion = 3;
-        }
-
-        if (appliedVersion < 4)
-        {
-            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v4.sql"));
-            SetSchemaVersion(connection, 4);
-            appliedVersion = 4;
-        }
-
-        if (appliedVersion < 5)
-        {
-            ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.migration_v5.sql"));
-            SetSchemaVersion(connection, 5);
-        }
+        ApplyScript(connection, LoadEmbeddedScript("ROMerator.Data.Schema.initial.sql"));
+        SetSchemaVersion(connection, CurrentSchemaVersion);
     }
 
-    private static int GetAppliedVersion(SqliteConnection connection)
+    private static int GetAppliedVersion(string databasePath)
     {
+        using var connection = new SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using var tableCheck = connection.CreateCommand();
+        tableCheck.CommandText = """
+            SELECT COUNT(*) FROM sqlite_master
+            WHERE type = 'table' AND name = 'schema_version';
+            """;
+        if (Convert.ToInt32(tableCheck.ExecuteScalar()) == 0)
+        {
+            return 0;
+        }
+
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT COALESCE(MAX(version), 0) FROM schema_version;";
-        var result = command.ExecuteScalar();
-        return Convert.ToInt32(result);
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 
     private static void ApplyScript(SqliteConnection connection, string sql)

@@ -4,7 +4,7 @@ using ROMerator.Data.Repositories;
 
 namespace ROMerator.Core.Collection;
 
-public sealed class CollectionEntry
+public sealed class PlatformLibraryEntry
 {
     public long FileId { get; init; }
 
@@ -26,9 +26,9 @@ public sealed class CollectionEntry
 
     public FileStatus Status { get; init; }
 
-    public string? ScanLocationPath { get; init; }
+    public string? CollectionName { get; init; }
 
-    public string? ScanLocationDescription { get; init; }
+    public string? PlatformName { get; init; }
 
     public int ArchiveEntryCount { get; init; }
 

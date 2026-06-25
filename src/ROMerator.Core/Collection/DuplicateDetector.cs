@@ -2,7 +2,7 @@ namespace ROMerator.Core.Collection;
 
 public static class DuplicateDetector
 {
-    public static void ApplyDuplicateFlags(IList<CollectionEntry> entries)
+    public static void ApplyDuplicateFlags(IList<PlatformLibraryEntry> entries)
     {
         foreach (var entry in entries)
         {
@@ -13,7 +13,7 @@ public static class DuplicateDetector
         MarkSimilarFilenameDuplicates(entries);
     }
 
-    private static void MarkHashDuplicates(IList<CollectionEntry> entries)
+    private static void MarkHashDuplicates(IList<PlatformLibraryEntry> entries)
     {
         var groups = entries
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Sha1))
@@ -28,7 +28,7 @@ public static class DuplicateDetector
         }
     }
 
-    private static void MarkSimilarFilenameDuplicates(IList<CollectionEntry> entries)
+    private static void MarkSimilarFilenameDuplicates(IList<PlatformLibraryEntry> entries)
     {
         if (entries.Count < 2)
         {

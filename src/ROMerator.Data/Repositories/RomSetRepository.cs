@@ -5,17 +5,20 @@ namespace ROMerator.Data.Repositories;
 
 public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) : IRomSetRepository
 {
-    public void ReplaceAutoPlatformSets(long platformId, IReadOnlyList<RomSetUpsert> sets)
+    public void ReplaceAutoCollectionPlatformSets(
+        long collectionId,
+        long platformId,
+        IReadOnlyList<RomSetUpsert> sets)
     {
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
         using var transaction = connection.BeginTransaction();
 
-        DeleteAutoPlatformSets(connection, transaction, platformId);
+        DeleteAutoCollectionPlatformSets(connection, transaction, collectionId, platformId);
 
         foreach (var set in sets)
         {
-            var setId = InsertSet(connection, transaction, platformId, set);
+            var setId = InsertSet(connection, transaction, collectionId, platformId, set);
             foreach (var member in set.Members)
             {
                 InsertMember(connection, transaction, setId, member);
@@ -32,6 +35,16 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         return LoadSets(connection, "WHERE platform_id = $platformId ORDER BY id;", command =>
         {
             command.Parameters.AddWithValue("$platformId", platformId);
+        });
+    }
+
+    public IReadOnlyList<PlatformRomSet> GetByCollectionId(long collectionId)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+        return LoadSets(connection, "WHERE collection_id = $collectionId ORDER BY id;", command =>
+        {
+            command.Parameters.AddWithValue("$collectionId", collectionId);
         });
     }
 
@@ -71,13 +84,13 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         return GetById(Convert.ToInt64(result));
     }
 
-    public long CreateSet(long platformId, RomSetUpsert set)
+    public long CreateSet(long collectionId, long platformId, RomSetUpsert set)
     {
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
         using var transaction = connection.BeginTransaction();
 
-        var setId = InsertSet(connection, transaction, platformId, set);
+        var setId = InsertSet(connection, transaction, collectionId, platformId, set);
         foreach (var member in set.Members)
         {
             InsertMember(connection, transaction, setId, member);
@@ -148,9 +161,10 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT f.id, f.filename, f.absolute_path, rsm.role
+            SELECT f.id, f.filename, f.relative_path, c.root_path, rsm.role
             FROM rom_set_members rsm
             INNER JOIN files f ON f.id = rsm.file_id
+            INNER JOIN collections c ON c.id = f.collection_id
             WHERE rsm.rom_set_id = $setId
             ORDER BY CASE WHEN rsm.role = 'primary' THEN 0 ELSE 1 END, f.filename COLLATE NOCASE;
             """;
@@ -160,27 +174,37 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
+            var relativePath = reader.GetString(2);
+            var rootPath = reader.GetString(3);
+            var absolutePath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
+
             members.Add(new RomSetMemberDetail
             {
                 FileId = reader.GetInt64(0),
                 Filename = reader.GetString(1),
-                AbsolutePath = reader.GetString(2),
-                Role = reader.GetString(3)
+                AbsolutePath = absolutePath,
+                Role = reader.GetString(4)
             });
         }
 
         return members;
     }
 
-    private static void DeleteAutoPlatformSets(SqliteConnection connection, SqliteTransaction transaction, long platformId)
+    private static void DeleteAutoCollectionPlatformSets(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        long collectionId,
+        long platformId)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
             DELETE FROM rom_sets
-            WHERE platform_id = $platformId
+            WHERE collection_id = $collectionId
+              AND platform_id = $platformId
               AND source = 'auto';
             """;
+        command.Parameters.AddWithValue("$collectionId", collectionId);
         command.Parameters.AddWithValue("$platformId", platformId);
         command.ExecuteNonQuery();
     }
@@ -194,7 +218,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         using (var command = connection.CreateCommand())
         {
             command.CommandText = $"""
-                SELECT id, platform_id, set_type, primary_file_id, display_title, folder_path, source
+                SELECT id, collection_id, platform_id, set_type, primary_file_id, display_title, folder_path, source
                 FROM rom_sets
                 {whereClause}
                 """;
@@ -206,12 +230,13 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
                 sets.Add(new PlatformRomSet
                 {
                     Id = reader.GetInt64(0),
-                    PlatformId = reader.GetInt64(1),
-                    SetType = ParseSetType(reader.GetString(2)),
-                    PrimaryFileId = reader.GetInt64(3),
-                    DisplayTitle = reader.GetString(4),
-                    FolderPath = reader.IsDBNull(5) ? null : reader.GetString(5),
-                    Source = ParseSource(reader.GetString(6)),
+                    CollectionId = reader.GetInt64(1),
+                    PlatformId = reader.GetInt64(2),
+                    SetType = ParseSetType(reader.GetString(3)),
+                    PrimaryFileId = reader.GetInt64(4),
+                    DisplayTitle = reader.GetString(5),
+                    FolderPath = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    Source = ParseSource(reader.GetString(7)),
                     Members = []
                 });
             }
@@ -228,6 +253,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
             sets[index] = new PlatformRomSet
             {
                 Id = sets[index].Id,
+                CollectionId = sets[index].CollectionId,
                 PlatformId = sets[index].PlatformId,
                 SetType = sets[index].SetType,
                 PrimaryFileId = sets[index].PrimaryFileId,
@@ -244,6 +270,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
     private static long InsertSet(
         SqliteConnection connection,
         SqliteTransaction transaction,
+        long collectionId,
         long platformId,
         RomSetUpsert set)
     {
@@ -251,11 +278,12 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO rom_sets (
-                platform_id, set_type, primary_file_id, display_title, folder_path, source)
+                collection_id, platform_id, set_type, primary_file_id, display_title, folder_path, source)
             VALUES (
-                $platformId, $setType, $primaryFileId, $displayTitle, $folderPath, $source);
+                $collectionId, $platformId, $setType, $primaryFileId, $displayTitle, $folderPath, $source);
             SELECT last_insert_rowid();
             """;
+        command.Parameters.AddWithValue("$collectionId", collectionId);
         command.Parameters.AddWithValue("$platformId", platformId);
         command.Parameters.AddWithValue("$setType", ToSetTypeValue(set.SetType));
         command.Parameters.AddWithValue("$primaryFileId", set.PrimaryFileId);

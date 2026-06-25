@@ -7,7 +7,7 @@ public class DuplicateDetectorTests
     [Fact]
     public void ApplyDuplicateFlags_marks_hash_and_similar_title_groups()
     {
-        var entries = new List<CollectionEntry>
+        var entries = new List<PlatformLibraryEntry>
         {
             CreateEntry(1, "game-a.nes", "Game A", "abc"),
             CreateEntry(2, "game-a.nes", "Game A", "abc"),
@@ -28,7 +28,7 @@ public class DuplicateDetectorTests
     [Fact]
     public void ApplyDuplicateFlags_groups_region_variants_by_title()
     {
-        var entries = new List<CollectionEntry>
+        var entries = new List<PlatformLibraryEntry>
         {
             CreateEntry(1, "Amidar (USA).nes", "Amidar (USA)", "aaa"),
             CreateEntry(2, "Amidar (Europe).nes", "Amidar (Europe)", "bbb"),
@@ -45,7 +45,7 @@ public class DuplicateDetectorTests
     [Fact]
     public void ApplyDuplicateFlags_marks_similar_title_against_hash_duplicate_group()
     {
-        var entries = new List<CollectionEntry>
+        var entries = new List<PlatformLibraryEntry>
         {
             CreateEntry(1, "Amidar (USA).zip", "Amidar (USA)", "hash-a"),
             CreateEntry(2, "Amidar (USA).zip", "Amidar (USA)", "hash-a"),
@@ -62,7 +62,7 @@ public class DuplicateDetectorTests
     [Fact]
     public void ApplyDuplicateFlags_does_not_group_sequels_or_series_entries()
     {
-        var entries = new List<CollectionEntry>
+        var entries = new List<PlatformLibraryEntry>
         {
             CreateEntry(1, "Alien.nes", "Alien", "aaa"),
             CreateEntry(2, "Alien 2.nes", "Alien 2", "bbb"),
@@ -75,9 +75,9 @@ public class DuplicateDetectorTests
         Assert.All(entries, entry => Assert.Equal(DuplicateKind.None, entry.DuplicateKind));
     }
 
-    private static CollectionEntry CreateEntry(long id, string filename, string gameTitle, string sha1)
+    private static PlatformLibraryEntry CreateEntry(long id, string filename, string gameTitle, string sha1)
     {
-        return new CollectionEntry
+        return new PlatformLibraryEntry
         {
             FileId = id,
             GameTitle = gameTitle,

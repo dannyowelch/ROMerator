@@ -1,13 +1,10 @@
 using System.IO.Compression;
 using Microsoft.Data.Sqlite;
-using ROMerator.Core.Platforms;
-using ROMerator.Core.Options;
+using ROMerator.Core.RomCollections;
 using ROMerator.Core.Scanning;
-using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Enums;
 using ROMerator.Data.Repositories;
-using ROMerator.Data.Seeding;
 
 namespace ROMerator.Core.Tests;
 
@@ -16,7 +13,7 @@ public class ScanServiceTests
     [Fact]
     public async Task ScanPlatformAsync_discovers_loose_files_and_archive_entries()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -28,9 +25,9 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             var result = await context.ScanService.ScanPlatformAsync(platform.Id);
 
@@ -38,28 +35,27 @@ public class ScanServiceTests
             Assert.Equal(2, result.FilesAdded);
             Assert.True(result.ArchiveEntriesFound >= 1);
 
-            var looseFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(romPath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeRom = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(romPath));
+            var looseFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeRom);
             Assert.NotNull(looseFile);
             Assert.NotNull(looseFile.Sha1);
 
-            var archiveFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(zipPath));
+            var relativeZip = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(zipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
             Assert.NotNull(archiveFile);
             Assert.Equal(ContainerType.Zip, archiveFile.ContainerType);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_marks_removed_files_missing_on_rescan()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -70,9 +66,9 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
             File.Delete(removedPath);
@@ -81,32 +77,27 @@ public class ScanServiceTests
 
             Assert.Equal(1, result.FilesMarkedMissing);
 
-            var missingFile = context.GameFileRepository.GetByAbsolutePath(
-                platform.Id,
-                Path.GetFullPath(removedPath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeRemoved = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(removedPath));
+            var missingFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeRemoved);
             Assert.NotNull(missingFile);
             Assert.Equal(FileStatus.Missing, missingFile.Status);
 
-            var activeFile = context.GameFileRepository.GetByAbsolutePath(
-                platform.Id,
-                Path.GetFullPath(romPath));
+            var relativeKeep = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(romPath));
+            var activeFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeKeep);
             Assert.NotNull(activeFile);
             Assert.Equal(FileStatus.Active, activeFile.Status);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_reactivates_file_when_it_reappears()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -116,44 +107,38 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
             File.Delete(romPath);
             await context.ScanService.ScanPlatformAsync(platform.Id);
 
-            var missingFile = context.GameFileRepository.GetByAbsolutePath(
-                platform.Id,
-                Path.GetFullPath(romPath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(romPath));
+            var missingFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativePath);
             Assert.NotNull(missingFile);
             Assert.Equal(FileStatus.Missing, missingFile.Status);
 
             await File.WriteAllBytesAsync(romPath, content);
             await context.ScanService.ScanPlatformAsync(platform.Id);
 
-            var restoredFile = context.GameFileRepository.GetByAbsolutePath(
-                platform.Id,
-                Path.GetFullPath(romPath));
+            var restoredFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativePath);
             Assert.NotNull(restoredFile);
             Assert.Equal(FileStatus.Active, restoredFile.Status);
             Assert.Equal(missingFile.Id, restoredFile.Id);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_reports_unchanged_files_on_rescan()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -162,9 +147,9 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
             var result = await context.ScanService.ScanPlatformAsync(platform.Id);
@@ -179,18 +164,14 @@ public class ScanServiceTests
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_skips_offline_location_without_marking_files_missing()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -199,9 +180,9 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace, "Test SD card");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
             Directory.Delete(workspace, recursive: true);
@@ -211,26 +192,22 @@ public class ScanServiceTests
             Assert.Equal(1, result.LocationsSkippedOffline);
             Assert.Equal(0, result.FilesMarkedMissing);
 
-            var file = context.GameFileRepository.GetByAbsolutePath(
-                platform.Id,
-                Path.GetFullPath(romPath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(romPath));
+            var file = context.GameFileRepository.GetByRelativePath(collection.Id, relativePath);
             Assert.NotNull(file);
             Assert.Equal(FileStatus.Active, file.Status);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
-    public async Task ScanPlatformAsync_persists_scan_location_description()
+    public async Task ScanCollectionAsync_persists_collection_metadata()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -239,30 +216,28 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace, "128GB SD card");
+            var collection = context.CollectionService.CreateCollection("128GB SD card", workspace, "Portable card");
+            context.CollectionService.AddPlatformFolder(collection.Id, platform.Id, ".");
 
-            await context.ScanService.ScanPlatformAsync(platform.Id);
+            await context.ScanService.ScanCollectionAsync(collection.Id);
 
-            var locations = context.ScanLocationService.GetScanLocations(platform.Id);
-            Assert.Single(locations);
-            Assert.Equal("128GB SD card", locations[0].Description);
+            var updated = context.CollectionService.GetCollection(collection.Id);
+            Assert.NotNull(updated);
+            Assert.NotNull(updated.LastScannedAt);
+            Assert.Equal("Portable card", updated.Description);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_skips_hash_for_skipped_extensions_by_default()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -273,14 +248,19 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath);
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
             var platform = context.PlatformService.CreatePlatform("Sega CD", "segacd");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
 
-            var chdFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(chdPath));
-            var nesFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(nesPath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var chdFile = context.GameFileRepository.GetByRelativePath(
+                collection.Id,
+                CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(chdPath)));
+            var nesFile = context.GameFileRepository.GetByRelativePath(
+                collection.Id,
+                CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(nesPath)));
             Assert.NotNull(chdFile);
             Assert.NotNull(nesFile);
             Assert.Null(chdFile.Sha1);
@@ -288,18 +268,14 @@ public class ScanServiceTests
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
 
     [Fact]
     public async Task ScanPlatformAsync_skips_hash_for_files_larger_than_threshold_when_enabled()
     {
-        var databasePath = CreateTempDatabasePath();
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
         var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workspace);
 
@@ -312,74 +288,29 @@ public class ScanServiceTests
 
         try
         {
-            var context = CreateScanContext(databasePath, options =>
+            var context = TestCollectionHelper.CreateScanContext(databasePath, options =>
             {
                 options.SkipHashForLargeFiles = true;
                 options.LargeFileHashThresholdBytes = threshold;
             });
             var platform = context.PlatformService.CreatePlatform("Sega CD", "segacd");
-            context.ScanLocationService.AddScanLocation(platform.Id, workspace);
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
 
             await context.ScanService.ScanPlatformAsync(platform.Id);
 
-            var largeFile = context.GameFileRepository.GetByAbsolutePath(platform.Id, Path.GetFullPath(largePath));
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var largeFile = context.GameFileRepository.GetByRelativePath(
+                collection.Id,
+                CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(largePath)));
             Assert.NotNull(largeFile);
             Assert.Null(largeFile.Sha1);
             Assert.Equal(threshold + 1, largeFile.Size);
         }
         finally
         {
-            CleanupDatabase(databasePath);
-            if (Directory.Exists(workspace))
-            {
-                Directory.Delete(workspace, recursive: true);
-            }
+            TestCollectionHelper.Cleanup(databasePath, workspace);
         }
     }
-
-    private static ScanTestContext CreateScanContext(
-        string databasePath,
-        Action<GlobalOptions>? configureOptions = null)
-    {
-        var connectionFactory = new SqliteConnectionFactory(databasePath);
-        var platformRepository = new PlatformRepository(connectionFactory);
-        var scanLocationRepository = new ScanLocationRepository(connectionFactory);
-        var gameFileRepository = new GameFileRepository(connectionFactory);
-        var romSetRepository = new RomSetRepository(connectionFactory);
-        var globalOptionsRepository = new GlobalOptionsRepository(connectionFactory);
-        var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-        var scanLocationService = new ScanLocationService(scanLocationRepository);
-        var globalOptionsService = new GlobalOptionsService(globalOptionsRepository);
-        if (configureOptions is not null)
-        {
-            var options = globalOptionsService.GetOptions();
-            configureOptions(options);
-            globalOptionsService.SaveOptions(options);
-        }
-
-        var romSetGroupingService = new RomSetGroupingService(
-            scanLocationService,
-            gameFileRepository,
-            romSetRepository);
-        var scanService = new ScanService(
-            platformService,
-            scanLocationService,
-            gameFileRepository,
-            romSetGroupingService,
-            globalOptionsService);
-
-        return new ScanTestContext(
-            scanService,
-            platformService,
-            scanLocationService,
-            gameFileRepository);
-    }
-
-    private sealed record ScanTestContext(
-        ScanService ScanService,
-        PlatformService PlatformService,
-        ScanLocationService ScanLocationService,
-        GameFileRepository GameFileRepository);
 
     private static byte[] CreateZipContaining(string entryName, byte[] content)
     {
@@ -392,22 +323,5 @@ public class ScanServiceTests
         }
 
         return memoryStream.ToArray();
-    }
-
-    private static string CreateTempDatabasePath()
-    {
-        var databasePath = Path.Combine(Path.GetTempPath(), $"romerator-test-{Guid.NewGuid():N}.db");
-        DatabaseInitializer.Initialize(databasePath);
-        return databasePath;
-    }
-
-    private static void CleanupDatabase(string databasePath)
-    {
-        SqliteConnection.ClearAllPools();
-
-        if (File.Exists(databasePath))
-        {
-            File.Delete(databasePath);
-        }
     }
 }

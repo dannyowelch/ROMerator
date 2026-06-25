@@ -1,15 +1,17 @@
+using ROMerator.Core.RomCollections;
 using ROMerator.Data.Entities;
 
 namespace ROMerator.Core.Scanning;
 
 public static class RomSetTitleResolver
 {
-    public static string ResolveLooseCueSet(GameFile cueFile, string? scanLocationPath)
+    public static string ResolveLooseCueSet(GameFile cueFile, string? scanRootPath, string collectionRootPath)
     {
-        var cueDirectory = Path.GetDirectoryName(cueFile.AbsolutePath);
+        var cueAbsolutePath = CollectionPathResolver.ResolveAbsolutePath(collectionRootPath, cueFile.RelativePath);
+        var cueDirectory = Path.GetDirectoryName(cueAbsolutePath);
         if (!string.IsNullOrWhiteSpace(cueDirectory)
-            && !string.IsNullOrWhiteSpace(scanLocationPath)
-            && !PathsEqual(cueDirectory, scanLocationPath))
+            && !string.IsNullOrWhiteSpace(scanRootPath)
+            && !PathsEqual(cueDirectory, scanRootPath))
         {
             var folderName = Path.GetFileName(cueDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             if (!string.IsNullOrWhiteSpace(folderName))

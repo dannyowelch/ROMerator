@@ -25,9 +25,3 @@ public sealed class ScanFolderImportRequestItem
 
     public long? PlatformId { get; init; }
 }
-
-public sealed record BulkScanFolderImportResult(
-    int AddedCount,
-    int SkippedDuplicateCount,
-    int SkippedCount,
-    IReadOnlyList<string> Errors);

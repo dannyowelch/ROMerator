@@ -1,2 +1,0 @@
-ALTER TABLE rom_sets ADD COLUMN folder_path TEXT;
-ALTER TABLE rom_sets ADD COLUMN source TEXT NOT NULL DEFAULT 'auto';

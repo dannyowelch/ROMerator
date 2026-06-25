@@ -8,7 +8,7 @@ namespace ROMerator.Core.Tests;
 public class CollectionServiceIntegrationTests
 {
     [Fact]
-    public void GetPlatformCollection_loads_user_database_without_throwing()
+    public void GetPlatformLibrary_loads_user_database_without_throwing()
     {
         var databasePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -25,7 +25,7 @@ public class CollectionServiceIntegrationTests
         var connectionFactory = new SqliteConnectionFactory(databasePath);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
-        var collectionService = new CollectionService(gameFileRepository, romSetRepository);
+        var libraryService = new PlatformLibraryService(gameFileRepository, romSetRepository);
 
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
@@ -34,7 +34,7 @@ public class CollectionServiceIntegrationTests
         command.CommandText = "SELECT id FROM platforms ORDER BY id LIMIT 1;";
         var platformId = Convert.ToInt64(command.ExecuteScalar());
 
-        var entries = collectionService.GetPlatformCollection(platformId);
+        var entries = libraryService.GetPlatformLibrary(platformId);
         Assert.NotNull(entries);
     }
 }
