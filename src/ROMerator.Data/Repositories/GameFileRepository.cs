@@ -312,7 +312,7 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
     private static bool IsUnchanged(GameFile existing, GameFileUpsert file)
     {
         return existing.Size == file.Size
-            && existing.MtimeUtc == file.MtimeUtc
+            && existing.MtimeUtc.ToUniversalTime().Ticks == file.MtimeUtc.ToUniversalTime().Ticks
             && existing.ContainerType == file.ContainerType
             && string.Equals(existing.Sha1, file.Sha1, StringComparison.OrdinalIgnoreCase);
     }

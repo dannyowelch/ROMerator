@@ -20,6 +20,9 @@ public class GlobalOptionsServiceTests
             Assert.Equal(GlobalOptions.DefaultLargeFileHashThresholdBytes, options.LargeFileHashThresholdBytes);
             Assert.True(options.SkipHashForExtensions);
             Assert.Equal(GlobalOptions.DefaultSkipHashExtensions, options.SkipHashExtensions);
+            Assert.True(options.SkipHashForArchiveContainers);
+            Assert.Equal(GlobalOptions.DefaultScanParallelism, options.ScanParallelism);
+            Assert.Equal(GlobalOptions.ResolveAutomaticScanParallelism(), options.ResolveScanParallelism());
         }
         finally
         {
@@ -40,7 +43,9 @@ public class GlobalOptionsServiceTests
                 SkipHashForLargeFiles = false,
                 LargeFileHashThresholdBytes = 2L * 1024 * 1024 * 1024,
                 SkipHashForExtensions = true,
-                SkipHashExtensions = "chd, iso"
+                SkipHashExtensions = "chd, iso",
+                SkipHashForArchiveContainers = false,
+                ScanParallelism = 8
             };
 
             service.SaveOptions(options);
@@ -50,6 +55,8 @@ public class GlobalOptionsServiceTests
             Assert.Equal(2L * 1024 * 1024 * 1024, loaded.LargeFileHashThresholdBytes);
             Assert.True(loaded.SkipHashForExtensions);
             Assert.Equal("chd, iso", loaded.SkipHashExtensions);
+            Assert.False(loaded.SkipHashForArchiveContainers);
+            Assert.Equal(8, loaded.ScanParallelism);
         }
         finally
         {
@@ -82,6 +89,14 @@ public class GlobalOptionsServiceTests
 
         var skipExtensions = SkipHashExtensionsParser.Parse(options.SkipHashExtensions);
         Assert.Equal(expected, options.ShouldHash(fileSizeBytes, extension, skipExtensions));
+    }
+
+    [Fact]
+    public void ResolveScanParallelism_automatic_uses_half_of_logical_processors()
+    {
+        var options = new GlobalOptions { ScanParallelism = 0 };
+
+        Assert.Equal(Math.Max(1, Environment.ProcessorCount / 2), options.ResolveScanParallelism());
     }
 
     [Fact]

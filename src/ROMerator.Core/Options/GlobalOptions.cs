@@ -7,6 +7,13 @@ public sealed class GlobalOptions
     public const string DefaultSkipHashExtensions = "chd, iso, bin, rvz, wua, pbp";
 
     /// <summary>
+    /// When zero, scan parallelism defaults to half of <see cref="Environment.ProcessorCount"/>.
+    /// </summary>
+    public const int DefaultScanParallelism = 0;
+
+    public const int MaxScanParallelism = 64;
+
+    /// <summary>
     /// When true (default), SHA-1 hashing is skipped for files larger than <see cref="LargeFileHashThresholdBytes"/>.
     /// When false, all files are hashed during scans.
     /// </summary>
@@ -20,6 +27,31 @@ public sealed class GlobalOptions
     public bool SkipHashForExtensions { get; set; } = true;
 
     public string SkipHashExtensions { get; set; } = DefaultSkipHashExtensions;
+
+    /// <summary>
+    /// When true (default), SHA-1 hashing is skipped for archive container files (.zip, .7z).
+    /// Inner ROM entries are still hashed according to other hashing rules.
+    /// </summary>
+    public bool SkipHashForArchiveContainers { get; set; } = true;
+
+    /// <summary>
+    /// Number of files to hash and process concurrently during scans.
+    /// Zero uses half of <see cref="Environment.ProcessorCount"/> (logical processors).
+    /// </summary>
+    public int ScanParallelism { get; set; } = DefaultScanParallelism;
+
+    public static int ResolveAutomaticScanParallelism() =>
+        Math.Max(1, Environment.ProcessorCount / 2);
+
+    public int ResolveScanParallelism()
+    {
+        if (ScanParallelism <= 0)
+        {
+            return ResolveAutomaticScanParallelism();
+        }
+
+        return Math.Min(ScanParallelism, MaxScanParallelism);
+    }
 
     public bool ShouldHash(long sizeBytes, string? extension, HashSet<string>? skipExtensions = null)
     {
@@ -44,6 +76,8 @@ public sealed class GlobalOptions
         SkipHashForLargeFiles = SkipHashForLargeFiles,
         LargeFileHashThresholdBytes = LargeFileHashThresholdBytes,
         SkipHashForExtensions = SkipHashForExtensions,
-        SkipHashExtensions = SkipHashExtensions
+        SkipHashExtensions = SkipHashExtensions,
+        SkipHashForArchiveContainers = SkipHashForArchiveContainers,
+        ScanParallelism = ScanParallelism
     };
 }

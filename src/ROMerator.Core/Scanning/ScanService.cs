@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ROMerator.Core.Hashing;
 using ROMerator.Core.Options;
 using ROMerator.Core.Platforms;
@@ -160,61 +161,70 @@ public sealed class ScanService : IScanService
             return;
         }
 
-        var seenRelativePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var filePaths = DirectoryEnumerator.EnumerateCandidateFiles(folderAbsolutePath).ToList();
+        var seenRelativePaths = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var parallelism = hashingOptions.ResolveScanParallelism();
 
-        foreach (var filePath in DirectoryEnumerator.EnumerateCandidateFiles(folderAbsolutePath))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            result.FilesDiscovered++;
-
-            try
+        await Parallel.ForEachAsync(
+            filePaths,
+            new ParallelOptions
             {
-                var absolutePath = Path.GetFullPath(filePath);
-                var relativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, absolutePath);
-                seenRelativePaths.Add(relativePath);
+                MaxDegreeOfParallelism = parallelism,
+                CancellationToken = cancellationToken
+            },
+            async (filePath, parallelCancellationToken) =>
+            {
+                parallelCancellationToken.ThrowIfCancellationRequested();
+                result.IncrementFilesDiscovered();
 
-                Report(progress, ScanPhase.Hashing, absolutePath, locationLabel, result);
-
-                if (RomExtensionFilter.IsArchive(absolutePath))
+                try
                 {
-                    await ProcessArchiveAsync(
-                        collection,
-                        folder,
-                        relativePath,
-                        absolutePath,
-                        hashingOptions,
-                        skipHashExtensions,
-                        result,
-                        cancellationToken);
+                    var absolutePath = Path.GetFullPath(filePath);
+                    var relativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, absolutePath);
+                    seenRelativePaths.TryAdd(relativePath, 0);
+
+                    Report(progress, ScanPhase.Hashing, absolutePath, locationLabel, result);
+
+                    if (RomExtensionFilter.IsArchive(absolutePath))
+                    {
+                        await ProcessArchiveAsync(
+                            collection,
+                            folder,
+                            relativePath,
+                            absolutePath,
+                            hashingOptions,
+                            skipHashExtensions,
+                            result,
+                            parallelCancellationToken);
+                    }
+                    else
+                    {
+                        await ProcessLooseFileAsync(
+                            collection,
+                            folder,
+                            relativePath,
+                            absolutePath,
+                            ContainerType.None,
+                            hashingOptions,
+                            skipHashExtensions,
+                            result,
+                            parallelCancellationToken);
+                    }
                 }
-                else
+                catch (OperationCanceledException)
                 {
-                    await ProcessLooseFileAsync(
-                        collection,
-                        folder,
-                        relativePath,
-                        absolutePath,
-                        ContainerType.None,
-                        hashingOptions,
-                        skipHashExtensions,
-                        result,
-                        cancellationToken);
+                    throw;
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                result.Errors++;
-            }
-        }
+                catch
+                {
+                    result.IncrementErrors();
+                }
+            });
 
         result.FilesMarkedMissing += _gameFileRepository.MarkMissing(
             collection.Id,
             folder.Id,
-            seenRelativePaths);
+            seenRelativePaths.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase));
         Report(progress, ScanPhase.ScanningLocation, null, locationLabel, result);
     }
 
@@ -230,19 +240,17 @@ public sealed class ScanService : IScanService
         CancellationToken cancellationToken)
     {
         var fileInfo = new FileInfo(absolutePath);
-        string? sha1 = null;
-
-        if (hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions))
-        {
-            try
-            {
-                sha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
-            }
-            catch
-            {
-                result.Errors++;
-            }
-        }
+        var normalizedRelativePath = CollectionPathResolver.NormalizeRelativePath(relativePath);
+        var existing = _gameFileRepository.GetByRelativePath(collection.Id, normalizedRelativePath);
+        var sha1 = await ResolveSha1Async(
+            existing,
+            fileInfo,
+            containerType,
+            hashingOptions,
+            skipHashExtensions,
+            absolutePath,
+            result,
+            cancellationToken);
 
         var upsert = BuildUpsert(collection, folder, relativePath, fileInfo, containerType, sha1);
         ApplyUpsert(upsert, result);
@@ -259,25 +267,41 @@ public sealed class ScanService : IScanService
         CancellationToken cancellationToken)
     {
         var fileInfo = new FileInfo(absolutePath);
+        var normalizedRelativePath = CollectionPathResolver.NormalizeRelativePath(relativePath);
+        var existing = _gameFileRepository.GetByRelativePath(collection.Id, normalizedRelativePath);
         var containerType = absolutePath.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)
             ? ContainerType.SevenZip
             : ContainerType.Zip;
 
-        string? containerSha1 = null;
-        if (hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions))
+        if (TryGetUnchangedArchive(existing, fileInfo, containerType, out var cachedEntryCount))
         {
-            try
-            {
-                containerSha1 = await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
-            }
-            catch
-            {
-                result.Errors++;
-            }
+            var upsert = BuildUpsert(collection, folder, relativePath, fileInfo, containerType, existing!.Sha1);
+            ApplyUpsert(upsert, result);
+            result.AddArchiveEntriesFound(cachedEntryCount);
+            return;
         }
 
-        var upsert = BuildUpsert(collection, folder, relativePath, fileInfo, containerType, containerSha1);
-        var outcome = ApplyUpsert(upsert, result);
+        string? containerSha1 = null;
+        if (!hashingOptions.SkipHashForArchiveContainers)
+        {
+            containerSha1 = await ResolveSha1Async(
+                existing,
+                fileInfo,
+                containerType,
+                hashingOptions,
+                skipHashExtensions,
+                absolutePath,
+                result,
+                cancellationToken);
+        }
+        else if (TryReuseExistingSha1(existing, fileInfo, containerType, hashingOptions, skipHashExtensions, out var reusedSha1))
+        {
+            containerSha1 = reusedSha1;
+        }
+
+        var upsertOutcome = ApplyUpsert(
+            BuildUpsert(collection, folder, relativePath, fileInfo, containerType, containerSha1),
+            result);
 
         IReadOnlyList<ArchiveEntryScanResult> entries;
         try
@@ -292,13 +316,13 @@ public sealed class ScanService : IScanService
         }
         catch
         {
-            result.Errors++;
+            result.IncrementErrors();
             return;
         }
 
-        result.ArchiveEntriesFound += entries.Count;
+        result.AddArchiveEntriesFound(entries.Count);
         _gameFileRepository.ReplaceArchiveEntries(
-            outcome.FileId,
+            upsertOutcome.FileId,
             entries.Select(entry => new ArchiveEntryUpsert
             {
                 InnerPath = entry.InnerPath,
@@ -307,24 +331,95 @@ public sealed class ScanService : IScanService
             }).ToList());
     }
 
+    private static async Task<string?> ResolveSha1Async(
+        GameFile? existing,
+        FileInfo fileInfo,
+        ContainerType containerType,
+        GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
+        string absolutePath,
+        ScanAccumulator result,
+        CancellationToken cancellationToken)
+    {
+        if (TryReuseExistingSha1(existing, fileInfo, containerType, hashingOptions, skipHashExtensions, out var reusedSha1))
+        {
+            return reusedSha1;
+        }
+
+        if (!hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions))
+        {
+            return null;
+        }
+
+        try
+        {
+            return await FileHasher.ComputeSha1HexAsync(absolutePath, cancellationToken);
+        }
+        catch
+        {
+            result.IncrementErrors();
+            return null;
+        }
+    }
+
+    private static bool TryReuseExistingSha1(
+        GameFile? existing,
+        FileInfo fileInfo,
+        ContainerType containerType,
+        GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
+        out string? sha1)
+    {
+        sha1 = null;
+        if (existing is null || !MetadataMatches(existing, fileInfo, containerType))
+        {
+            return false;
+        }
+
+        if (hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions)
+            && string.IsNullOrEmpty(existing.Sha1))
+        {
+            return false;
+        }
+
+        sha1 = existing.Sha1;
+        return true;
+    }
+
+    private bool TryGetUnchangedArchive(
+        GameFile? existing,
+        FileInfo fileInfo,
+        ContainerType containerType,
+        out int cachedEntryCount)
+    {
+        cachedEntryCount = 0;
+        if (existing is null || !MetadataMatches(existing, fileInfo, containerType))
+        {
+            return false;
+        }
+
+        var entries = _gameFileRepository.GetArchiveEntries(existing.Id);
+        if (entries.Count == 0)
+        {
+            return false;
+        }
+
+        cachedEntryCount = entries.Count;
+        return true;
+    }
+
+    private static bool MetadataMatches(GameFile existing, FileInfo fileInfo, ContainerType containerType) =>
+        existing.Size == fileInfo.Length
+        && MtimeUtcEquals(existing.MtimeUtc, fileInfo.LastWriteTimeUtc)
+        && existing.ContainerType == containerType;
+
+    private static bool MtimeUtcEquals(DateTime left, DateTime right) =>
+        left.ToUniversalTime().Ticks == right.ToUniversalTime().Ticks;
+
     private GameFileUpsertOutcome ApplyUpsert(GameFileUpsert upsert, ScanAccumulator result)
     {
         var outcome = _gameFileRepository.Upsert(upsert);
-        result.FilesProcessed++;
-
-        switch (outcome.Result)
-        {
-            case GameFileUpsertResult.Inserted:
-                result.FilesAdded++;
-                break;
-            case GameFileUpsertResult.Updated:
-                result.FilesUpdated++;
-                break;
-            case GameFileUpsertResult.Unchanged:
-                result.FilesUnchanged++;
-                break;
-        }
-
+        result.RecordUpsert(outcome.Result);
         return outcome;
     }
 
@@ -381,17 +476,25 @@ public sealed class ScanService : IScanService
 
     private sealed class ScanAccumulator
     {
-        public int FilesDiscovered { get; set; }
+        private int _filesDiscovered;
+        private int _filesProcessed;
+        private int _filesAdded;
+        private int _filesUpdated;
+        private int _filesUnchanged;
+        private int _archiveEntriesFound;
+        private int _errors;
 
-        public int FilesProcessed { get; set; }
+        public int FilesDiscovered => _filesDiscovered;
 
-        public int FilesAdded { get; set; }
+        public int FilesProcessed => _filesProcessed;
 
-        public int FilesUpdated { get; set; }
+        public int FilesAdded => _filesAdded;
 
-        public int FilesUnchanged { get; set; }
+        public int FilesUpdated => _filesUpdated;
 
-        public int ArchiveEntriesFound { get; set; }
+        public int FilesUnchanged => _filesUnchanged;
+
+        public int ArchiveEntriesFound => _archiveEntriesFound;
 
         public int FilesMarkedMissing { get; set; }
 
@@ -399,19 +502,44 @@ public sealed class ScanService : IScanService
 
         public int RomSetsGrouped { get; set; }
 
-        public int Errors { get; set; }
+        public int Errors => _errors;
+
+        public void IncrementFilesDiscovered() => Interlocked.Increment(ref _filesDiscovered);
+
+        public void IncrementErrors() => Interlocked.Increment(ref _errors);
+
+        public void AddArchiveEntriesFound(int count) =>
+            Interlocked.Add(ref _archiveEntriesFound, count);
+
+        public void RecordUpsert(GameFileUpsertResult result)
+        {
+            Interlocked.Increment(ref _filesProcessed);
+
+            switch (result)
+            {
+                case GameFileUpsertResult.Inserted:
+                    Interlocked.Increment(ref _filesAdded);
+                    break;
+                case GameFileUpsertResult.Updated:
+                    Interlocked.Increment(ref _filesUpdated);
+                    break;
+                case GameFileUpsertResult.Unchanged:
+                    Interlocked.Increment(ref _filesUnchanged);
+                    break;
+            }
+        }
 
         public void Merge(ScanResult result)
         {
-            FilesDiscovered += result.FilesDiscovered;
-            FilesAdded += result.FilesAdded;
-            FilesUpdated += result.FilesUpdated;
-            FilesUnchanged += result.FilesUnchanged;
-            ArchiveEntriesFound += result.ArchiveEntriesFound;
+            Interlocked.Add(ref _filesDiscovered, result.FilesDiscovered);
+            Interlocked.Add(ref _filesAdded, result.FilesAdded);
+            Interlocked.Add(ref _filesUpdated, result.FilesUpdated);
+            Interlocked.Add(ref _filesUnchanged, result.FilesUnchanged);
+            Interlocked.Add(ref _archiveEntriesFound, result.ArchiveEntriesFound);
             FilesMarkedMissing += result.FilesMarkedMissing;
             LocationsSkippedOffline += result.LocationsSkippedOffline;
             RomSetsGrouped += result.RomSetsGrouped;
-            Errors += result.Errors;
+            Interlocked.Add(ref _errors, result.Errors);
         }
 
         public ScanResult ToResult(bool wasCancelled) => new()

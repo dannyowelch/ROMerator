@@ -155,7 +155,9 @@ public class ScanServiceTests
             var result = await context.ScanService.ScanPlatformAsync(platform.Id);
 
             Assert.Equal(1, result.FilesDiscovered);
+            Assert.Equal(1, result.FilesUnchanged);
             Assert.Equal(0, result.FilesAdded);
+            Assert.Equal(0, result.FilesUpdated);
             Assert.Equal(0, result.FilesMarkedMissing);
 
             var files = context.GameFileRepository.GetByPlatformId(platform.Id);
@@ -305,6 +307,105 @@ public class ScanServiceTests
             Assert.NotNull(largeFile);
             Assert.Null(largeFile.Sha1);
             Assert.Equal(threshold + 1, largeFile.Size);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_skips_archive_container_hash_by_default()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var zipPath = Path.Combine(workspace, "packed.zip");
+        await File.WriteAllBytesAsync(zipPath, CreateZipContaining("inner.nes", [0x01, 0x02, 0x03, 0x04]));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeZip = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(zipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
+            Assert.NotNull(archiveFile);
+            Assert.Null(archiveFile.Sha1);
+
+            var entries = context.GameFileRepository.GetArchiveEntries(archiveFile.Id);
+            Assert.Single(entries);
+            Assert.NotNull(entries[0].Sha1);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_reuses_cached_archive_entries_on_rescan()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var zipPath = Path.Combine(workspace, "packed.zip");
+        await File.WriteAllBytesAsync(zipPath, CreateZipContaining("inner.nes", [0x01, 0x02, 0x03, 0x04]));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+            var result = await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            Assert.Equal(1, result.FilesDiscovered);
+            Assert.Equal(1, result.FilesUnchanged);
+            Assert.Equal(1, result.ArchiveEntriesFound);
+            Assert.Equal(0, result.FilesUpdated);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_discovers_all_files_when_scanning_in_parallel()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        for (var index = 0; index < 8; index++)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(workspace, $"game-{index}.nes"), [(byte)index]);
+        }
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath, options =>
+            {
+                options.ScanParallelism = 4;
+            });
+            var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            var result = await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            Assert.Equal(8, result.FilesDiscovered);
+            Assert.Equal(8, result.FilesAdded);
+
+            var files = context.GameFileRepository.GetByPlatformId(platform.Id);
+            Assert.Equal(8, files.Count);
         }
         finally
         {

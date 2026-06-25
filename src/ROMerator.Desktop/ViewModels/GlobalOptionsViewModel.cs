@@ -18,6 +18,8 @@ public partial class GlobalOptionsViewModel : ObservableObject
         LargeFileThresholdGb = BytesToGigabytes(_originalOptions.LargeFileHashThresholdBytes).ToString("0.##");
         SkipHashForExtensions = _originalOptions.SkipHashForExtensions;
         SkipHashExtensionsText = _originalOptions.SkipHashExtensions;
+        SkipHashForArchiveContainers = _originalOptions.SkipHashForArchiveContainers;
+        ScanParallelismText = FormatScanParallelism(_originalOptions.ScanParallelism);
     }
 
     public bool Saved { get; private set; }
@@ -34,6 +36,12 @@ public partial class GlobalOptionsViewModel : ObservableObject
     [ObservableProperty]
     private string _skipHashExtensionsText = GlobalOptions.DefaultSkipHashExtensions;
 
+    [ObservableProperty]
+    private bool _skipHashForArchiveContainers = true;
+
+    [ObservableProperty]
+    private string _scanParallelismText = "0";
+
     public string LargeFileThresholdHint =>
         SkipHashForLargeFiles
             ? "Files larger than this size will not be hashed during scans."
@@ -44,16 +52,28 @@ public partial class GlobalOptionsViewModel : ObservableObject
             ? "Comma-separated extensions without dots. Matching files will not be hashed during scans."
             : "All file extensions will be hashed during scans.";
 
+    public string SkipHashForArchiveContainersHint =>
+        SkipHashForArchiveContainers
+            ? "Archive wrapper files are not hashed; inner ROM entries are still hashed when allowed."
+            : "Archive container files are hashed in addition to their inner ROM entries.";
+
+    public string ScanParallelismHint =>
+        "Number of files processed concurrently during scans. Use 0 for automatic (half of logical CPU count, typically one file per physical core). Increase manually for faster scans on fast storage.";
+
     partial void OnSkipHashForLargeFilesChanged(bool value) =>
         OnPropertyChanged(nameof(LargeFileThresholdHint));
 
     partial void OnSkipHashForExtensionsChanged(bool value) =>
         OnPropertyChanged(nameof(SkipHashExtensionsHint));
 
+    partial void OnSkipHashForArchiveContainersChanged(bool value) =>
+        OnPropertyChanged(nameof(SkipHashForArchiveContainersHint));
+
     [RelayCommand]
     private void Save()
     {
-        if (!TryParseThresholdGb(LargeFileThresholdGb, out var thresholdGb))
+        if (!TryParseThresholdGb(LargeFileThresholdGb, out var thresholdGb)
+            || !TryParseScanParallelism(ScanParallelismText, out var scanParallelism))
         {
             return;
         }
@@ -63,7 +83,9 @@ public partial class GlobalOptionsViewModel : ObservableObject
             SkipHashForLargeFiles = SkipHashForLargeFiles,
             LargeFileHashThresholdBytes = GigabytesToBytes(thresholdGb),
             SkipHashForExtensions = SkipHashForExtensions,
-            SkipHashExtensions = SkipHashExtensionsText
+            SkipHashExtensions = SkipHashExtensionsText,
+            SkipHashForArchiveContainers = SkipHashForArchiveContainers,
+            ScanParallelism = scanParallelism
         };
 
         _globalOptionsService.SaveOptions(options);
@@ -75,6 +97,12 @@ public partial class GlobalOptionsViewModel : ObservableObject
         if (!TryParseThresholdGb(LargeFileThresholdGb, out _))
         {
             errorMessage = "Enter a large-file threshold between 0.1 and 1024 GB.";
+            return false;
+        }
+
+        if (!TryParseScanParallelism(ScanParallelismText, out _))
+        {
+            errorMessage = $"Enter scan parallelism between 0 and {GlobalOptions.MaxScanParallelism}, or 0 for automatic.";
             return false;
         }
 
@@ -98,6 +126,20 @@ public partial class GlobalOptionsViewModel : ObservableObject
 
         return gigabytes is >= 0.1 and <= 1024;
     }
+
+    private static bool TryParseScanParallelism(string text, out int scanParallelism)
+    {
+        scanParallelism = 0;
+        if (!int.TryParse(text.Trim(), out scanParallelism))
+        {
+            return false;
+        }
+
+        return scanParallelism is >= 0 and <= GlobalOptions.MaxScanParallelism;
+    }
+
+    private static string FormatScanParallelism(int scanParallelism) =>
+        scanParallelism.ToString();
 
     private static double BytesToGigabytes(long bytes) =>
         bytes / (1024d * 1024 * 1024);

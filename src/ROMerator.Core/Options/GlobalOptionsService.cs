@@ -51,7 +51,19 @@ public sealed class GlobalOptionsService(IGlobalOptionsRepository repository)
             SkipHashForExtensions = options.SkipHashForExtensions,
             SkipHashExtensions = string.IsNullOrWhiteSpace(options.SkipHashExtensions)
                 ? GlobalOptions.DefaultSkipHashExtensions
-                : SkipHashExtensionsParser.NormalizeList(options.SkipHashExtensions)
+                : SkipHashExtensionsParser.NormalizeList(options.SkipHashExtensions),
+            SkipHashForArchiveContainers = options.SkipHashForArchiveContainers,
+            ScanParallelism = NormalizeScanParallelism(options.ScanParallelism)
         };
+    }
+
+    private static int NormalizeScanParallelism(int scanParallelism)
+    {
+        if (scanParallelism <= 0)
+        {
+            return GlobalOptions.DefaultScanParallelism;
+        }
+
+        return Math.Min(scanParallelism, GlobalOptions.MaxScanParallelism);
     }
 }
