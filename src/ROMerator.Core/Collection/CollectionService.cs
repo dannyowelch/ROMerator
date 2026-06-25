@@ -50,13 +50,13 @@ public sealed class CollectionService
     {
         var activeCount = entries.Count(entry => entry.Status == FileStatus.Active);
         var hashDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.Hash);
-        var nameSizeDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.NameAndSize);
+        var similarFilenameDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.SimilarFilename);
 
         return new CollectionSummary(
             TotalCount: entries.Count,
             ActiveCount: activeCount,
             HashDuplicateCount: hashDuplicates,
-            NameSizeDuplicateCount: nameSizeDuplicates);
+            SimilarFilenameDuplicateCount: similarFilenameDuplicates);
     }
 
     private static CollectionEntry MapToCollectionEntry(PlatformGameFile platformGameFile)
@@ -82,4 +82,4 @@ public sealed record CollectionSummary(
     int TotalCount,
     int ActiveCount,
     int HashDuplicateCount,
-    int NameSizeDuplicateCount);
+    int SimilarFilenameDuplicateCount);

@@ -4,5 +4,5 @@ public enum DuplicateKind
 {
     None,
     Hash,
-    NameAndSize
+    SimilarFilename
 }

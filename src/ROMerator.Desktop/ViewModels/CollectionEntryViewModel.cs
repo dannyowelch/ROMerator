@@ -40,7 +40,7 @@ public sealed class CollectionEntryViewModel
             DuplicateLabel = entry.DuplicateKind switch
             {
                 DuplicateKind.Hash => "Hash duplicate",
-                DuplicateKind.NameAndSize => "Name+size duplicate",
+                DuplicateKind.SimilarFilename => "Similar title",
                 _ => string.Empty
             }
         };

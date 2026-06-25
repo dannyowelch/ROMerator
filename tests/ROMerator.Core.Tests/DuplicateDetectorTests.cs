@@ -5,15 +5,15 @@ namespace ROMerator.Core.Tests;
 public class DuplicateDetectorTests
 {
     [Fact]
-    public void ApplyDuplicateFlags_marks_hash_and_name_size_groups()
+    public void ApplyDuplicateFlags_marks_hash_and_similar_title_groups()
     {
         var entries = new List<CollectionEntry>
         {
-            CreateEntry(1, "game-a.nes", 100, "abc"),
-            CreateEntry(2, "game-a.nes", 100, "abc"),
-            CreateEntry(3, "game-b.nes", 200, "def"),
-            CreateEntry(4, "copy.nes", 300, "ghi"),
-            CreateEntry(5, "copy.nes", 300, "jkl")
+            CreateEntry(1, "game-a.nes", "Game A", "abc"),
+            CreateEntry(2, "game-a.nes", "Game A", "abc"),
+            CreateEntry(3, "game-b.nes", "Game B", "def"),
+            CreateEntry(4, "Super Mario Bros.nes", "Super Mario Bros", "ghi"),
+            CreateEntry(5, "Super Mario Bros (U) [!].nes", "Super Mario Bros (U) [!]", "jkl")
         };
 
         DuplicateDetector.ApplyDuplicateFlags(entries);
@@ -21,18 +21,68 @@ public class DuplicateDetectorTests
         Assert.Equal(DuplicateKind.Hash, entries[0].DuplicateKind);
         Assert.Equal(DuplicateKind.Hash, entries[1].DuplicateKind);
         Assert.Equal(DuplicateKind.None, entries[2].DuplicateKind);
-        Assert.Equal(DuplicateKind.NameAndSize, entries[3].DuplicateKind);
-        Assert.Equal(DuplicateKind.NameAndSize, entries[4].DuplicateKind);
+        Assert.Equal(DuplicateKind.SimilarFilename, entries[3].DuplicateKind);
+        Assert.Equal(DuplicateKind.SimilarFilename, entries[4].DuplicateKind);
     }
 
-    private static CollectionEntry CreateEntry(long id, string filename, long size, string sha1)
+    [Fact]
+    public void ApplyDuplicateFlags_groups_region_variants_by_title()
+    {
+        var entries = new List<CollectionEntry>
+        {
+            CreateEntry(1, "Amidar (USA).nes", "Amidar (USA)", "aaa"),
+            CreateEntry(2, "Amidar (Europe).nes", "Amidar (Europe)", "bbb"),
+            CreateEntry(3, "Zelda.nes", "Zelda", "ccc")
+        };
+
+        DuplicateDetector.ApplyDuplicateFlags(entries);
+
+        Assert.Equal(DuplicateKind.SimilarFilename, entries[0].DuplicateKind);
+        Assert.Equal(DuplicateKind.SimilarFilename, entries[1].DuplicateKind);
+        Assert.Equal(DuplicateKind.None, entries[2].DuplicateKind);
+    }
+
+    [Fact]
+    public void ApplyDuplicateFlags_marks_similar_title_against_hash_duplicate_group()
+    {
+        var entries = new List<CollectionEntry>
+        {
+            CreateEntry(1, "Amidar (USA).zip", "Amidar (USA)", "hash-a"),
+            CreateEntry(2, "Amidar (USA).zip", "Amidar (USA)", "hash-a"),
+            CreateEntry(3, "Amidar (USA).7z", "Amidar (USA)", "hash-b")
+        };
+
+        DuplicateDetector.ApplyDuplicateFlags(entries);
+
+        Assert.Equal(DuplicateKind.Hash, entries[0].DuplicateKind);
+        Assert.Equal(DuplicateKind.Hash, entries[1].DuplicateKind);
+        Assert.Equal(DuplicateKind.SimilarFilename, entries[2].DuplicateKind);
+    }
+
+    [Fact]
+    public void ApplyDuplicateFlags_does_not_group_sequels_or_series_entries()
+    {
+        var entries = new List<CollectionEntry>
+        {
+            CreateEntry(1, "Alien.nes", "Alien", "aaa"),
+            CreateEntry(2, "Alien 2.nes", "Alien 2", "bbb"),
+            CreateEntry(3, "Alien Greed.nes", "Alien Greed", "ccc"),
+            CreateEntry(4, "Alien Greed 2.nes", "Alien Greed 2", "ddd")
+        };
+
+        DuplicateDetector.ApplyDuplicateFlags(entries);
+
+        Assert.All(entries, entry => Assert.Equal(DuplicateKind.None, entry.DuplicateKind));
+    }
+
+    private static CollectionEntry CreateEntry(long id, string filename, string gameTitle, string sha1)
     {
         return new CollectionEntry
         {
             FileId = id,
-            GameTitle = filename,
+            GameTitle = gameTitle,
             Filename = filename,
-            SizeBytes = size,
+            SizeBytes = 100,
             AbsolutePath = $@"C:\Roms\{filename}",
             Sha1 = sha1
         };

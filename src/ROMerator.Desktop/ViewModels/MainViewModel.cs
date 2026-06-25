@@ -491,7 +491,7 @@ public partial class MainViewModel : ObservableObject
         var summary = _collectionService.Summarize(entries);
         CollectionSummaryText =
             $"{summary.TotalCount} ROM(s) shown | {summary.HashDuplicateCount} hash duplicate(s) | " +
-            $"{summary.NameSizeDuplicateCount} name+size duplicate(s)";
+            $"{summary.SimilarFilenameDuplicateCount} similar title(s)";
     }
 
     private bool CanRefreshCollection() => EditorId != 0;
