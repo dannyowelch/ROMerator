@@ -66,11 +66,13 @@ public sealed class ScanService : IScanService
         IProgress<ScanProgress>? progress,
         CancellationToken cancellationToken)
     {
-        Report(progress, ScanPhase.ScanningLocation, null, scanLocation.Path, result);
+        var locationLabel = FormatScanLocationLabel(scanLocation);
+        Report(progress, ScanPhase.ScanningLocation, null, locationLabel, result);
 
         if (!Directory.Exists(scanLocation.Path))
         {
-            result.Errors++;
+            result.LocationsSkippedOffline++;
+            Report(progress, ScanPhase.LocationUnavailable, null, locationLabel, result);
             return;
         }
 
@@ -86,7 +88,7 @@ public sealed class ScanService : IScanService
                 var normalizedPath = Path.GetFullPath(filePath);
                 seenPaths.Add(normalizedPath);
 
-                Report(progress, ScanPhase.Hashing, normalizedPath, scanLocation.Path, result);
+                Report(progress, ScanPhase.Hashing, normalizedPath, locationLabel, result);
 
                 if (RomExtensionFilter.IsArchive(normalizedPath))
                 {
@@ -119,7 +121,7 @@ public sealed class ScanService : IScanService
         }
 
         result.FilesMarkedMissing += _gameFileRepository.MarkMissing(platformId, scanLocation.Id, seenPaths);
-        Report(progress, ScanPhase.ScanningLocation, null, scanLocation.Path, result);
+        Report(progress, ScanPhase.ScanningLocation, null, locationLabel, result);
     }
 
     private async Task ProcessLooseFileAsync(
@@ -236,6 +238,11 @@ public sealed class ScanService : IScanService
         };
     }
 
+    private static string FormatScanLocationLabel(Data.Entities.ScanLocation scanLocation) =>
+        string.IsNullOrWhiteSpace(scanLocation.Description)
+            ? scanLocation.Path
+            : $"{scanLocation.Description} ({scanLocation.Path})";
+
     private static void Report(
         IProgress<ScanProgress>? progress,
         ScanPhase phase,
@@ -253,6 +260,7 @@ public sealed class ScanService : IScanService
             FilesUpdated = result.FilesUpdated,
             ArchiveEntriesFound = result.ArchiveEntriesFound,
             FilesMarkedMissing = result.FilesMarkedMissing,
+            LocationsSkippedOffline = result.LocationsSkippedOffline,
             RomSetsGrouped = result.RomSetsGrouped,
             Errors = result.Errors
         });
@@ -274,6 +282,8 @@ public sealed class ScanService : IScanService
 
         public int FilesMarkedMissing { get; set; }
 
+        public int LocationsSkippedOffline { get; set; }
+
         public int RomSetsGrouped { get; set; }
 
         public int Errors { get; set; }
@@ -286,6 +296,7 @@ public sealed class ScanService : IScanService
             FilesUnchanged = FilesUnchanged,
             ArchiveEntriesFound = ArchiveEntriesFound,
             FilesMarkedMissing = FilesMarkedMissing,
+            LocationsSkippedOffline = LocationsSkippedOffline,
             RomSetsGrouped = RomSetsGrouped,
             Errors = Errors,
             WasCancelled = wasCancelled

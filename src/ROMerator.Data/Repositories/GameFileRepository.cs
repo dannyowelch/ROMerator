@@ -147,6 +147,7 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             SELECT f.id, f.platform_id, f.scan_location_id, f.absolute_path, f.filename, f.extension,
                    f.size, f.mtime_utc, f.sha1, f.container_type, f.status, f.last_scanned_at,
                    sl.path,
+                   sl.description,
                    (SELECT COUNT(*) FROM archive_entries ae WHERE ae.container_file_id = f.id) AS archive_entry_count
             FROM files f
             LEFT JOIN scan_locations sl ON f.scan_location_id = sl.id
@@ -184,7 +185,8 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             {
                 File = file,
                 ScanLocationPath = reader.IsDBNull(12) ? null : reader.GetString(12),
-                ArchiveEntryCount = reader.GetInt32(13)
+                ScanLocationDescription = reader.IsDBNull(13) ? null : reader.GetString(13),
+                ArchiveEntryCount = reader.GetInt32(14)
             });
         }
 

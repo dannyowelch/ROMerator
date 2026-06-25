@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS scan_locations (
     id              INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     platform_id     INTEGER NOT NULL REFERENCES platforms(id) ON DELETE CASCADE,
     path            TEXT NOT NULL,
+    description     TEXT NOT NULL DEFAULT '',
     priority        INTEGER NOT NULL DEFAULT 0,
     enabled         INTEGER NOT NULL DEFAULT 1,
     tier_hint       TEXT NOT NULL DEFAULT 'neutral',

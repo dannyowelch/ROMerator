@@ -55,7 +55,9 @@ public sealed class BulkScanFolderImportService
         return previewItems;
     }
 
-    public BulkScanFolderImportResult Apply(IReadOnlyList<ScanFolderImportRequestItem> items)
+    public BulkScanFolderImportResult Apply(
+        IReadOnlyList<ScanFolderImportRequestItem> items,
+        string? locationDescription = null)
     {
         var addedCount = 0;
         var skippedDuplicateCount = 0;
@@ -72,7 +74,10 @@ public sealed class BulkScanFolderImportService
 
             try
             {
-                _scanLocationService.AddScanLocation(item.PlatformId.Value, item.FolderPath);
+                _scanLocationService.AddScanLocation(
+                    item.PlatformId.Value,
+                    item.FolderPath,
+                    locationDescription);
                 addedCount++;
             }
             catch (InvalidOperationException ex)

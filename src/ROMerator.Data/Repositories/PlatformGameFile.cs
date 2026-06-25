@@ -8,5 +8,7 @@ public sealed class PlatformGameFile
 
     public string? ScanLocationPath { get; init; }
 
+    public string? ScanLocationDescription { get; init; }
+
     public int ArchiveEntryCount { get; init; }
 }

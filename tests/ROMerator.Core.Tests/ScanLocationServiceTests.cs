@@ -63,11 +63,13 @@ public class ScanLocationServiceTests
                 created.Id,
                 priority: 2,
                 enabled: false,
-                tierHint: ScanLocationTierHint.CuratedSource);
+                tierHint: ScanLocationTierHint.CuratedSource,
+                description: "External USB");
 
             Assert.Equal(2, updated.Priority);
             Assert.False(updated.Enabled);
             Assert.Equal(ScanLocationTierHint.CuratedSource, updated.TierHint);
+            Assert.Equal("External USB", updated.Description);
         }
         finally
         {

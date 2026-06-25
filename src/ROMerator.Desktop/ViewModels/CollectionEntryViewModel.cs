@@ -21,6 +21,8 @@ public sealed class CollectionEntryViewModel
 
     public required string StatusDisplay { get; init; }
 
+    public required string SourceDisplay { get; init; }
+
     public required string DuplicateLabel { get; init; }
 
     public DuplicateKind DuplicateKind { get; init; }
@@ -48,6 +50,7 @@ public sealed class CollectionEntryViewModel
             Sha1Display = string.IsNullOrWhiteSpace(entry.Sha1) ? "—" : entry.Sha1,
             ContainerDisplay = FormatContainer(entry),
             StatusDisplay = entry.Status == ROMerator.Data.Enums.FileStatus.Missing ? "Missing" : "Active",
+            SourceDisplay = FormatSource(entry),
             DuplicateKind = entry.DuplicateKind,
             DuplicateLabel = entry.DuplicateKind switch
             {
@@ -56,6 +59,21 @@ public sealed class CollectionEntryViewModel
                 _ => string.Empty
             }
         };
+    }
+
+    private static string FormatSource(CollectionEntry entry)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.ScanLocationDescription))
+        {
+            return entry.ScanLocationDescription;
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.ScanLocationPath))
+        {
+            return entry.ScanLocationPath;
+        }
+
+        return "—";
     }
 
     private static string FormatContainer(CollectionEntry entry)

@@ -10,6 +10,7 @@ using ROMerator.Core.ScanLocations;
 using ROMerator.Data;
 using ROMerator.Data.Enums;
 using ROMerator.Desktop.Services;
+using ROMerator.Desktop.Views;
 
 namespace ROMerator.Desktop.ViewModels;
 
@@ -25,6 +26,8 @@ public partial class MainViewModel : ObservableObject
     private bool _suppressSlugUpdate;
     private bool _suppressScanLocationUpdate;
     private CancellationTokenSource? _scanCancellation;
+    private bool _isScanAllActive;
+    private long? _currentScanningPlatformId;
 
     public MainViewModel(
         PlatformService platformService,
@@ -137,6 +140,12 @@ public partial class MainViewModel : ObservableObject
 
     public bool CanScanPlatform => IsEditing && EditorId != 0 && !IsScanning && ScanLocations.Count > 0;
 
+    public bool CanScanAllPlatforms => !IsScanning && Platforms.Any(platform => HasScannableScanFolders(platform.Id));
+
+    public string FooterStatusText => IsScanning && !string.IsNullOrWhiteSpace(ScanStatusText)
+        ? ScanStatusText
+        : StatusMessage;
+
     public void SetDatabasePath(string path)
     {
         DatabasePath = path;
@@ -148,14 +157,11 @@ public partial class MainViewModel : ObservableObject
 
         foreach (var platform in _platformService.GetAllPlatforms())
         {
-            Platforms.Add(new PlatformListItemViewModel
-            {
-                Id = platform.Id,
-                Name = platform.Name
-            });
+            Platforms.Add(CreatePlatformListItem(platform.Id, platform.Name));
         }
 
         StatusMessage = $"{Platforms.Count} platform(s) loaded";
+        NotifyScanCommandStates();
     }
 
     partial void OnSelectedPlatformChanged(PlatformListItemViewModel? value)
@@ -212,7 +218,12 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsScanningChanged(bool value)
     {
         NotifyScanCommandStates();
+        OnPropertyChanged(nameof(FooterStatusText));
     }
+
+    partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(FooterStatusText));
+
+    partial void OnScanStatusTextChanged(string value) => OnPropertyChanged(nameof(FooterStatusText));
 
     [RelayCommand]
     private void OpenBulkImportWizard()
@@ -342,7 +353,13 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var created = _scanLocationService.AddScanLocation(EditorId, selected);
+            var prompt = new ScanLocationPromptWindow(selected, Application.Current.MainWindow);
+            if (prompt.ShowDialog() != true)
+            {
+                return;
+            }
+
+            var created = _scanLocationService.AddScanLocation(EditorId, selected, prompt.Description);
             ScanLocations.Add(CreateScanLocationViewModel(created));
             NotifyScanCommandStates();
             StatusMessage = $"Added scan folder for '{EditorName}'";
@@ -395,42 +412,170 @@ public partial class MainViewModel : ObservableObject
     {
         _scanCancellation = new CancellationTokenSource();
         IsScanning = true;
+        _isScanAllActive = false;
         IsScanIndeterminate = true;
         ScanProgressValue = 0;
         ScanStatusText = "Starting scan...";
+        SetPlatformScanStatus(EditorId, PlatformScanStatus.Scanning);
+        _currentScanningPlatformId = EditorId;
 
         try
         {
-            var progress = new Progress<ScanProgress>(UpdateScanProgress);
-            var result = await _scanService.ScanPlatformAsync(EditorId, progress, _scanCancellation.Token);
-
-            StatusMessage =
-                $"Scan complete for '{EditorName}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
-                $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
-                $"{result.RomSetsGrouped} ROM sets, {result.FilesMarkedMissing} missing, {result.Errors} errors";
-            ScanStatusText = StatusMessage;
-            RefreshCollection();
-            SelectedPlatformTabIndex = 1;
+            var result = await ExecutePlatformScanAsync(EditorId, EditorName, _scanCancellation.Token);
+            if (result is not null)
+            {
+                SetPlatformScanStatus(EditorId, PlatformScanStatus.Completed);
+                StatusMessage = FormatScanResultMessage(EditorName, result);
+                ScanStatusText = StatusMessage;
+                RefreshCollection();
+                SelectedPlatformTabIndex = 1;
+            }
         }
         catch (OperationCanceledException)
         {
+            SetPlatformScanStatus(EditorId, PlatformScanStatus.Cancelled);
             StatusMessage = $"Scan cancelled for '{EditorName}'";
             ScanStatusText = StatusMessage;
         }
         catch (Exception ex)
         {
+            SetPlatformScanStatus(EditorId, PlatformScanStatus.Failed);
             StatusMessage = ex.Message;
             ScanStatusText = ex.Message;
             MessageBox.Show(ex.Message, "Scan Platform", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
-            IsScanning = false;
-            IsScanIndeterminate = true;
-            _scanCancellation?.Dispose();
-            _scanCancellation = null;
+            FinishScanSession();
         }
     }
+
+    [RelayCommand(CanExecute = nameof(CanScanAllPlatforms))]
+    private async Task ScanAllPlatformsAsync()
+    {
+        var targets = Platforms
+            .Where(platform => HasScannableScanFolders(platform.Id))
+            .ToList();
+
+        if (targets.Count == 0)
+        {
+            MessageBox.Show(
+                "No platforms have enabled scan folders configured.",
+                "Scan All Platforms",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        _scanCancellation = new CancellationTokenSource();
+        IsScanning = true;
+        _isScanAllActive = true;
+        IsScanIndeterminate = true;
+        ScanProgressValue = 0;
+        ResetAllPlatformScanStatuses();
+
+        var completedCount = 0;
+        var failedCount = 0;
+        var skippedCount = Platforms.Count - targets.Count;
+
+        try
+        {
+            for (var index = 0; index < targets.Count; index++)
+            {
+                _scanCancellation.Token.ThrowIfCancellationRequested();
+
+                var platform = targets[index];
+                _currentScanningPlatformId = platform.Id;
+                SetPlatformScanStatus(platform.Id, PlatformScanStatus.Scanning);
+                ScanStatusText = $"Scanning {platform.Name} ({index + 1}/{targets.Count})...";
+                StatusMessage = ScanStatusText;
+
+                try
+                {
+                    var result = await ExecutePlatformScanAsync(
+                        platform.Id,
+                        platform.Name,
+                        _scanCancellation.Token);
+
+                    if (result is not null)
+                    {
+                        SetPlatformScanStatus(platform.Id, PlatformScanStatus.Completed);
+                        completedCount++;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    SetPlatformScanStatus(platform.Id, PlatformScanStatus.Failed);
+                    failedCount++;
+                    StatusMessage = $"Scan failed for '{platform.Name}': {ex.Message}";
+                    ScanStatusText = StatusMessage;
+                }
+            }
+
+            foreach (var platform in Platforms.Where(platform => !HasScannableScanFolders(platform.Id)))
+            {
+                SetPlatformScanStatus(platform.Id, PlatformScanStatus.Skipped);
+            }
+
+            StatusMessage =
+                $"Scan all complete: {completedCount} succeeded, {failedCount} failed, {skippedCount} skipped (no scan folders)";
+            ScanStatusText = StatusMessage;
+
+            if (EditorId != 0 && targets.Any(platform => platform.Id == EditorId))
+            {
+                RefreshCollection();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (_currentScanningPlatformId is long platformId)
+            {
+                var current = GetPlatformListItem(platformId);
+                if (current?.ScanStatus == PlatformScanStatus.Scanning)
+                {
+                    SetPlatformScanStatus(platformId, PlatformScanStatus.Cancelled);
+                }
+            }
+
+            StatusMessage = "Scan all cancelled";
+            ScanStatusText = StatusMessage;
+        }
+        finally
+        {
+            FinishScanSession();
+            _isScanAllActive = false;
+            _currentScanningPlatformId = null;
+        }
+    }
+
+    private async Task<ScanResult?> ExecutePlatformScanAsync(
+        long platformId,
+        string platformName,
+        CancellationToken cancellationToken)
+    {
+        var progress = new Progress<ScanProgress>(UpdateScanProgress);
+        return await _scanService.ScanPlatformAsync(platformId, progress, cancellationToken);
+    }
+
+    private void FinishScanSession()
+    {
+        IsScanning = false;
+        IsScanIndeterminate = true;
+        _scanCancellation?.Dispose();
+        _scanCancellation = null;
+        _currentScanningPlatformId = null;
+        NotifyScanCommandStates();
+    }
+
+    private static string FormatScanResultMessage(string platformName, ScanResult result) =>
+        $"Scan complete for '{platformName}': {result.FilesAdded} added, {result.FilesUpdated} updated, " +
+        $"{result.FilesUnchanged} unchanged, {result.ArchiveEntriesFound} archive entries, " +
+        $"{result.RomSetsGrouped} ROM sets, {result.FilesMarkedMissing} missing, " +
+        $"{result.LocationsSkippedOffline} offline location(s) skipped, {result.Errors} errors";
 
     [RelayCommand(CanExecute = nameof(IsScanning))]
     private void CancelScan()
@@ -441,15 +586,33 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdateScanProgress(ScanProgress progress)
     {
-        ScanStatusText = progress.Phase switch
+        var phaseText = progress.Phase switch
         {
             ScanPhase.Starting => "Starting scan...",
             ScanPhase.ScanningLocation => $"Scanning {progress.ScanLocationPath}",
+            ScanPhase.LocationUnavailable => $"Skipped offline location: {progress.ScanLocationPath}",
             ScanPhase.Hashing => progress.CurrentPath ?? "Hashing files...",
             ScanPhase.GroupingSets => "Grouping CUE/BIN and CUE/ISO sets...",
             ScanPhase.Completed => "Finalizing scan...",
             _ => "Scanning..."
         };
+
+        if (_isScanAllActive && _currentScanningPlatformId is long platformId)
+        {
+            var platformName = GetPlatformListItem(platformId)?.Name;
+            if (!string.IsNullOrWhiteSpace(platformName))
+            {
+                ScanStatusText = $"{platformName}: {phaseText}";
+            }
+            else
+            {
+                ScanStatusText = phaseText;
+            }
+        }
+        else
+        {
+            ScanStatusText = phaseText;
+        }
 
         if (progress.FilesProcessed > 0)
         {
@@ -462,7 +625,9 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanManageScanLocations));
         OnPropertyChanged(nameof(CanScanPlatform));
+        OnPropertyChanged(nameof(CanScanAllPlatforms));
         ScanPlatformCommand.NotifyCanExecuteChanged();
+        ScanAllPlatformsCommand.NotifyCanExecuteChanged();
         CancelScanCommand.NotifyCanExecuteChanged();
         AddScanLocationCommand.NotifyCanExecuteChanged();
         RemoveScanLocationCommand.NotifyCanExecuteChanged();
@@ -720,6 +885,7 @@ public partial class MainViewModel : ObservableObject
             Id = location.Id,
             PlatformId = location.PlatformId,
             Path = location.Path,
+            Description = location.Description,
             Priority = location.Priority,
             IsEnabled = location.Enabled,
             TierHint = location.TierHint
@@ -741,7 +907,8 @@ public partial class MainViewModel : ObservableObject
                 viewModel.Id,
                 viewModel.Priority,
                 viewModel.IsEnabled,
-                viewModel.TierHint);
+                viewModel.TierHint,
+                viewModel.Description);
             StatusMessage = $"Updated scan folder for '{EditorName}'";
         }
         catch (Exception ex)
@@ -757,18 +924,48 @@ public partial class MainViewModel : ObservableObject
         Platforms.Clear();
         foreach (var platform in _platformService.GetAllPlatforms())
         {
-            Platforms.Add(new PlatformListItemViewModel
-            {
-                Id = platform.Id,
-                Name = platform.Name
-            });
+            Platforms.Add(CreatePlatformListItem(platform.Id, platform.Name));
         }
 
         if (selectId is not null)
         {
             SelectedPlatform = Platforms.FirstOrDefault(platform => platform.Id == selectId.Value);
         }
+
+        NotifyScanCommandStates();
     }
+
+    private static PlatformListItemViewModel CreatePlatformListItem(long id, string name) =>
+        new()
+        {
+            Id = id,
+            Name = name
+        };
+
+    private PlatformListItemViewModel? GetPlatformListItem(long platformId) =>
+        Platforms.FirstOrDefault(platform => platform.Id == platformId);
+
+    private void SetPlatformScanStatus(long platformId, PlatformScanStatus status)
+    {
+        var platform = GetPlatformListItem(platformId);
+        if (platform is not null)
+        {
+            platform.ScanStatus = status;
+        }
+    }
+
+    private void ResetAllPlatformScanStatuses()
+    {
+        foreach (var platform in Platforms)
+        {
+            platform.ScanStatus = PlatformScanStatus.None;
+        }
+    }
+
+    private bool HasScannableScanFolders(long platformId) =>
+        _scanLocationService
+            .GetScanLocations(platformId)
+            .Any(location => location.Enabled);
 
     private void ClearEditor()
     {

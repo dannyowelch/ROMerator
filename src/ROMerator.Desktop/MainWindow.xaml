@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:converters="clr-namespace:ROMerator.Desktop.Converters"
+        xmlns:vm="clr-namespace:ROMerator.Desktop.ViewModels"
         xmlns:collection="clr-namespace:ROMerator.Core.Collection;assembly=ROMerator.Core"
         mc:Ignorable="d"
         Title="ROMerator"
@@ -16,6 +17,7 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+        <converters:PlatformScanStatusToBrushConverter x:Key="PlatformScanStatusToBrushConverter" />
     </Window.Resources>
 
     <Grid>
@@ -71,9 +73,61 @@
                                Text="Platforms"
                                FontWeight="SemiBold"
                                Margin="0,0,0,8" />
+                    <Button DockPanel.Dock="Top"
+                            Content="Scan All Platforms"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding ScanAllPlatformsCommand}" />
                     <ListBox ItemsSource="{Binding Platforms}"
-                             SelectedItem="{Binding SelectedPlatform}"
-                             DisplayMemberPath="Name" />
+                             SelectedItem="{Binding SelectedPlatform}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PlatformListItemViewModel}">
+                                <Border Padding="0"
+                                        CornerRadius="4"
+                                        ToolTip="{Binding StatusToolTip}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ScanStatus}" Value="{x:Static vm:PlatformScanStatus.Scanning}">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.ScanRowScanning}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ScanStatus}" Value="{x:Static vm:PlatformScanStatus.Completed}">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.ScanRowComplete}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ScanStatus}" Value="{x:Static vm:PlatformScanStatus.Failed}">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.ScanRowFailed}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ScanStatus}" Value="{x:Static vm:PlatformScanStatus.Cancelled}">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.ScanRowCancelled}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ScanStatus}" Value="{x:Static vm:PlatformScanStatus.Skipped}">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.ScanRowSkipped}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding StatusGlyph}"
+                                                   Foreground="{Binding ScanStatus, Converter={StaticResource PlatformScanStatusToBrushConverter}}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Name}"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </DockPanel>
             </Border>
 
@@ -188,6 +242,9 @@
                                               Margin="0,0,0,12"
                                               IsEnabled="{Binding CanManageScanLocations}">
                                         <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Location"
+                                                                Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                                                Width="160" />
                                             <DataGridTextColumn Header="Path"
                                                                 Binding="{Binding Path}"
                                                                 IsReadOnly="True"
@@ -347,6 +404,9 @@
                                         <DataGridTextColumn Header="Type"
                                                             Binding="{Binding ContainerDisplay}"
                                                             Width="100" />
+                                        <DataGridTextColumn Header="Source"
+                                                            Binding="{Binding SourceDisplay}"
+                                                            Width="140" />
                                         <DataGridTextColumn Header="Status"
                                                             Binding="{Binding StatusDisplay}"
                                                             Width="70" />
@@ -424,9 +484,10 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
-                           Text="{Binding StatusMessage}"
+                           Text="{Binding FooterStatusText}"
                            Foreground="{StaticResource Brush.Subtext}"
-                           VerticalAlignment="Center" />
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding DatabasePath}"
                            Style="{StaticResource MutedText}"

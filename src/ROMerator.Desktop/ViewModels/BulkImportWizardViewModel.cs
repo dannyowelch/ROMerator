@@ -35,6 +35,9 @@ public partial class BulkImportWizardViewModel : ObservableObject
     private string _rootPath = string.Empty;
 
     [ObservableProperty]
+    private string _location = string.Empty;
+
+    [ObservableProperty]
     private string _summaryText = "Browse to a folder containing platform subfolders.";
 
     [ObservableProperty]
@@ -67,7 +70,7 @@ public partial class BulkImportWizardViewModel : ObservableObject
                 })
                 .ToList();
 
-            Result = _importService.Apply(requests);
+            Result = _importService.Apply(requests, Location);
             StatusMessage = BuildResultMessage(Result);
             window.DialogResult = true;
             window.Close();

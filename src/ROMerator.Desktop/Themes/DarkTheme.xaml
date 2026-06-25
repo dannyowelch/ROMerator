@@ -19,6 +19,16 @@
     <Color x:Key="Color.DuplicateNameSize">#5C4E35</Color>
     <Color x:Key="Color.DuplicateHashLegend">#7A4A5A</Color>
     <Color x:Key="Color.DuplicateNameSizeLegend">#7A6A45</Color>
+    <Color x:Key="Color.ScanActive">#89B4FA</Color>
+    <Color x:Key="Color.ScanComplete">#A6E3A1</Color>
+    <Color x:Key="Color.ScanFailed">#F38BA8</Color>
+    <Color x:Key="Color.ScanCancelled">#F9E2AF</Color>
+    <Color x:Key="Color.ScanSkipped">#6C7086</Color>
+    <Color x:Key="Color.ScanRowScanning">#253049</Color>
+    <Color x:Key="Color.ScanRowComplete">#2A3D32</Color>
+    <Color x:Key="Color.ScanRowFailed">#3D2A33</Color>
+    <Color x:Key="Color.ScanRowCancelled">#3D3828</Color>
+    <Color x:Key="Color.ScanRowSkipped">#232330</Color>
 
     <SolidColorBrush x:Key="Brush.Background" Color="{StaticResource Color.Base}" />
     <SolidColorBrush x:Key="Brush.Mantle" Color="{StaticResource Color.Mantle}" />
@@ -37,6 +47,16 @@
     <SolidColorBrush x:Key="Brush.DuplicateNameSize" Color="{StaticResource Color.DuplicateNameSize}" />
     <SolidColorBrush x:Key="Brush.DuplicateHashLegend" Color="{StaticResource Color.DuplicateHashLegend}" />
     <SolidColorBrush x:Key="Brush.DuplicateNameSizeLegend" Color="{StaticResource Color.DuplicateNameSizeLegend}" />
+    <SolidColorBrush x:Key="Brush.ScanActive" Color="{StaticResource Color.ScanActive}" />
+    <SolidColorBrush x:Key="Brush.ScanComplete" Color="{StaticResource Color.ScanComplete}" />
+    <SolidColorBrush x:Key="Brush.ScanFailed" Color="{StaticResource Color.ScanFailed}" />
+    <SolidColorBrush x:Key="Brush.ScanCancelled" Color="{StaticResource Color.ScanCancelled}" />
+    <SolidColorBrush x:Key="Brush.ScanSkipped" Color="{StaticResource Color.ScanSkipped}" />
+    <SolidColorBrush x:Key="Brush.ScanRowScanning" Color="{StaticResource Color.ScanRowScanning}" />
+    <SolidColorBrush x:Key="Brush.ScanRowComplete" Color="{StaticResource Color.ScanRowComplete}" />
+    <SolidColorBrush x:Key="Brush.ScanRowFailed" Color="{StaticResource Color.ScanRowFailed}" />
+    <SolidColorBrush x:Key="Brush.ScanRowCancelled" Color="{StaticResource Color.ScanRowCancelled}" />
+    <SolidColorBrush x:Key="Brush.ScanRowSkipped" Color="{StaticResource Color.ScanRowSkipped}" />
 
     <Style TargetType="Window">
         <Setter Property="Background" Value="{StaticResource Brush.Background}" />

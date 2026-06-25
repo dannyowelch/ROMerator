@@ -72,10 +72,12 @@ public class BulkScanFolderImportServiceTests
             var result = importService.Apply(
             [
                 new ScanFolderImportRequestItem { FolderPath = nesPath, PlatformId = platform.Id }
-            ]);
+            ],
+            locationDescription: "128GB SD card");
 
             Assert.Equal(1, result.AddedCount);
-            Assert.Single(scanLocationService.GetScanLocations(platform.Id));
+            var location = Assert.Single(scanLocationService.GetScanLocations(platform.Id));
+            Assert.Equal("128GB SD card", location.Description);
         }
         finally
         {

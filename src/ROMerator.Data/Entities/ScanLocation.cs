@@ -10,6 +10,8 @@ public sealed class ScanLocation
 
     public required string Path { get; set; }
 
+    public string Description { get; set; } = string.Empty;
+
     public int Priority { get; set; }
 
     public bool Enabled { get; set; } = true;

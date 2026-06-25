@@ -75,6 +75,7 @@ public sealed class CollectionService
             || entry.Filename.Contains(query, StringComparison.OrdinalIgnoreCase)
             || entry.AbsolutePath.Contains(query, StringComparison.OrdinalIgnoreCase)
             || (entry.FolderPath?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (entry.ScanLocationDescription?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
             || (entry.Sha1?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false))
         {
             return true;
@@ -167,6 +168,7 @@ public sealed class CollectionService
             ContainerType = file.ContainerType,
             Status = file.Status,
             ScanLocationPath = platformGameFile.ScanLocationPath,
+            ScanLocationDescription = platformGameFile.ScanLocationDescription,
             ArchiveEntryCount = platformGameFile.ArchiveEntryCount,
             RomSetType = romSet?.SetType,
             RomSetSource = romSet?.Source,

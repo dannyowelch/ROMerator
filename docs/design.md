@@ -30,7 +30,7 @@ Each platform has separate **curated master** and **archive master** destination
 
 ### 1. Platform & location setup
 
-Per platform: source scan folders, curated master path, archive master path, file extension rules, archive scanning options.
+Per platform: source scan folders (with optional location labels for removable drives and shares), curated master path, archive master path, file extension rules, archive scanning options.
 
 ### 2. Discovery scan
 
@@ -38,8 +38,12 @@ Per platform: source scan folders, curated master path, archive master path, fil
 2. Record path, filename, size, modified time
 3. Open `.zip` / `.7z` containers and enumerate inner ROMs
 4. Group multi-file sets (`.cue` + `.bin`, etc.)
-5. Compute SHA-1 hashes (background-friendly)
-6. Upsert into SQLite; mark missing files when paths disappear
+5. Compute SHA-1 hashes (background-friendly) — **deferred**; MVP uses synchronous hashing during scan
+6. Upsert into SQLite; mark missing files when paths disappear (only for **available** scan folders — offline or disconnected locations are skipped without marking their files missing)
+
+**Removable storage:** USB drives, SD cards, and network shares may be offline during a scan. Unavailable scan locations are skipped; previously cataloged files from those locations remain unchanged. Path availability checks for consolidation into curated/archive masters are deferred to the consolidation workflow.
+
+**Scan all:** The desktop app can scan every platform that has enabled scan folders in one pass. The platform list shows per-platform status (scanning, complete, skipped, failed, cancelled) with color and icon indicators.
 
 ### 3. Identification
 
@@ -95,9 +99,9 @@ ROMerator/
 
 ## MVP scope
 
-**In:** platform setup, multi-folder scan, zip/7z enumeration, SHA-1 hashing, cue/bin grouping, dedup, tier-aware consolidation dry-run + copy, progress UI.
+**In:** platform setup, multi-folder scan, zip/7z enumeration, synchronous SHA-1 hashing, SQLite upsert + missing-file tracking, cue/bin grouping, dedup, tier-aware consolidation dry-run + copy, progress UI.
 
-**Out:** DAT import UI, LaunchBox import, DAT renaming, auto region rules, CHD internal verification.
+**Out:** background-friendly hash queue, DAT import UI, LaunchBox import, DAT renaming, auto region rules, CHD internal verification.
 
 ## Tech stack
 

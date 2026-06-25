@@ -20,6 +20,9 @@ public partial class ScanLocationViewModel : ObservableObject
     private string _path = string.Empty;
 
     [ObservableProperty]
+    private string _description = string.Empty;
+
+    [ObservableProperty]
     private int _priority;
 
     [ObservableProperty]
@@ -35,6 +38,8 @@ public partial class ScanLocationViewModel : ObservableObject
     };
 
     partial void OnPriorityChanged(int value) => _onChanged(this);
+
+    partial void OnDescriptionChanged(string value) => _onChanged(this);
 
     partial void OnIsEnabledChanged(bool value) => _onChanged(this);
 

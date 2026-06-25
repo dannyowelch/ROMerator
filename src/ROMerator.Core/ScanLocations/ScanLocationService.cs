@@ -16,7 +16,7 @@ public sealed class ScanLocationService
     public IReadOnlyList<ScanLocation> GetScanLocations(long platformId) =>
         _scanLocationRepository.GetByPlatformId(platformId);
 
-    public ScanLocation AddScanLocation(long platformId, string path)
+    public ScanLocation AddScanLocation(long platformId, string path, string? description = null)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -34,6 +34,7 @@ public sealed class ScanLocationService
         {
             PlatformId = platformId,
             Path = normalizedPath,
+            Description = description?.Trim() ?? string.Empty,
             Priority = nextPriority,
             Enabled = true,
             TierHint = ScanLocationTierHint.Neutral
@@ -47,7 +48,8 @@ public sealed class ScanLocationService
         long id,
         int priority,
         bool enabled,
-        ScanLocationTierHint tierHint)
+        ScanLocationTierHint tierHint,
+        string? description = null)
     {
         var existing = _scanLocationRepository.GetById(id)
             ?? throw new InvalidOperationException($"Scan location {id} was not found.");
@@ -55,6 +57,10 @@ public sealed class ScanLocationService
         existing.Priority = priority;
         existing.Enabled = enabled;
         existing.TierHint = tierHint;
+        if (description is not null)
+        {
+            existing.Description = description.Trim();
+        }
 
         _scanLocationRepository.Update(existing);
         return existing;

@@ -13,7 +13,7 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, platform_id, path, priority, enabled, tier_hint, created_at
+            SELECT id, platform_id, path, description, priority, enabled, tier_hint, created_at
             FROM scan_locations
             WHERE platform_id = $platformId
             ORDER BY priority ASC, path COLLATE NOCASE ASC;
@@ -37,7 +37,7 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, platform_id, path, priority, enabled, tier_hint, created_at
+            SELECT id, platform_id, path, description, priority, enabled, tier_hint, created_at
             FROM scan_locations
             WHERE id = $id;
             """;
@@ -77,8 +77,8 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO scan_locations (platform_id, path, priority, enabled, tier_hint)
-            VALUES ($platformId, $path, $priority, $enabled, $tierHint);
+            INSERT INTO scan_locations (platform_id, path, description, priority, enabled, tier_hint)
+            VALUES ($platformId, $path, $description, $priority, $enabled, $tierHint);
             SELECT last_insert_rowid();
             """;
 
@@ -95,6 +95,7 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
         command.CommandText = """
             UPDATE scan_locations
             SET path = $path,
+                description = $description,
                 priority = $priority,
                 enabled = $enabled,
                 tier_hint = $tierHint
@@ -121,6 +122,7 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
     {
         command.Parameters.AddWithValue("$platformId", scanLocation.PlatformId);
         command.Parameters.AddWithValue("$path", scanLocation.Path);
+        command.Parameters.AddWithValue("$description", scanLocation.Description);
         command.Parameters.AddWithValue("$priority", scanLocation.Priority);
         command.Parameters.AddWithValue("$enabled", scanLocation.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("$tierHint", ToTierHintValue(scanLocation.TierHint));
@@ -133,10 +135,11 @@ public sealed class ScanLocationRepository(SqliteConnectionFactory connectionFac
             Id = reader.GetInt64(0),
             PlatformId = reader.GetInt64(1),
             Path = reader.GetString(2),
-            Priority = reader.GetInt32(3),
-            Enabled = reader.GetInt32(4) != 0,
-            TierHint = ParseTierHint(reader.GetString(5)),
-            CreatedAt = DateTime.Parse(reader.GetString(6))
+            Description = reader.GetString(3),
+            Priority = reader.GetInt32(4),
+            Enabled = reader.GetInt32(5) != 0,
+            TierHint = ParseTierHint(reader.GetString(6)),
+            CreatedAt = DateTime.Parse(reader.GetString(7))
         };
     }
 

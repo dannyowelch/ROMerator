@@ -28,6 +28,8 @@ public sealed class CollectionEntry
 
     public string? ScanLocationPath { get; init; }
 
+    public string? ScanLocationDescription { get; init; }
+
     public int ArchiveEntryCount { get; init; }
 
     public RomSetType? RomSetType { get; init; }
