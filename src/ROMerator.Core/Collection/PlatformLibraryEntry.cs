@@ -39,4 +39,6 @@ public sealed class PlatformLibraryEntry
     public int RomSetMemberCount { get; init; }
 
     public DuplicateKind DuplicateKind { get; set; }
+
+    public string SearchText { get; init; } = string.Empty;
 }

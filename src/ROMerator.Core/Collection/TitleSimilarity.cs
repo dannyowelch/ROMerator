@@ -14,11 +14,11 @@ public static class TitleSimilarity
         @"\s+(?:part\s+)?(?<sequel>\d+|i{1,3}|iv|vi{0,3}|ix|x|xi{0,3}|xii|xiii|xiv|xv)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static bool AreSimilar(string titleA, string titleB)
-    {
-        var partsA = Parse(titleA);
-        var partsB = Parse(titleB);
+    public static bool AreSimilar(string titleA, string titleB) =>
+        AreSimilarParsed(Parse(titleA), Parse(titleB));
 
+    public static bool AreSimilarParsed(TitleParts partsA, TitleParts partsB)
+    {
         if (partsA.Base.Length == 0 || partsB.Base.Length == 0)
         {
             return partsA.Base == partsB.Base && partsA.Sequel == partsB.Sequel;

@@ -154,40 +154,64 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         command.ExecuteNonQuery();
     }
 
-    public IReadOnlyList<RomSetMemberDetail> GetMemberDetails(long setId)
+    public IReadOnlyList<RomSetMemberDetail> GetMemberDetails(long setId) =>
+        GetMemberDetailsBySetIds([setId]).GetValueOrDefault(setId, []);
+
+    public IReadOnlyDictionary<long, IReadOnlyList<RomSetMemberDetail>> GetMemberDetailsBySetIds(
+        IReadOnlyList<long> setIds)
     {
+        var membersBySetId = setIds.ToDictionary(id => id, _ => (IReadOnlyList<RomSetMemberDetail>)[], EqualityComparer<long>.Default);
+        if (setIds.Count == 0)
+        {
+            return membersBySetId;
+        }
+
+        var mutableMembers = setIds.ToDictionary(id => id, _ => new List<RomSetMemberDetail>());
+        var parameterNames = setIds.Select((_, index) => $"$setId{index}").ToList();
+
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT f.id, f.filename, f.relative_path, c.root_path, rsm.role
+        command.CommandText = $"""
+            SELECT rsm.rom_set_id, f.id, f.filename, f.relative_path, c.root_path, rsm.role
             FROM rom_set_members rsm
             INNER JOIN files f ON f.id = rsm.file_id
             INNER JOIN collections c ON c.id = f.collection_id
-            WHERE rsm.rom_set_id = $setId
-            ORDER BY CASE WHEN rsm.role = 'primary' THEN 0 ELSE 1 END, f.filename COLLATE NOCASE;
+            WHERE rsm.rom_set_id IN ({string.Join(", ", parameterNames)})
+            ORDER BY rsm.rom_set_id,
+                     CASE WHEN rsm.role = 'primary' THEN 0 ELSE 1 END,
+                     f.filename COLLATE NOCASE;
             """;
-        command.Parameters.AddWithValue("$setId", setId);
 
-        var members = new List<RomSetMemberDetail>();
+        for (var index = 0; index < setIds.Count; index++)
+        {
+            command.Parameters.AddWithValue(parameterNames[index], setIds[index]);
+        }
+
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            var relativePath = reader.GetString(2);
-            var rootPath = reader.GetString(3);
+            var setId = reader.GetInt64(0);
+            var relativePath = reader.GetString(3);
+            var rootPath = reader.GetString(4);
             var absolutePath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
 
-            members.Add(new RomSetMemberDetail
+            mutableMembers[setId].Add(new RomSetMemberDetail
             {
-                FileId = reader.GetInt64(0),
-                Filename = reader.GetString(1),
+                FileId = reader.GetInt64(1),
+                Filename = reader.GetString(2),
                 AbsolutePath = absolutePath,
-                Role = reader.GetString(4)
+                Role = reader.GetString(5)
             });
         }
 
-        return members;
+        foreach (var pair in mutableMembers)
+        {
+            membersBySetId[pair.Key] = pair.Value;
+        }
+
+        return membersBySetId;
     }
 
     private static void DeleteAutoCollectionPlatformSets(

@@ -503,9 +503,14 @@
                                         <DataGridTextColumn Header="Type"
                                                             Binding="{Binding ContainerDisplay}"
                                                             Width="100" />
-                                        <DataGridTextColumn Header="{Binding DataContext.LibrarySourceColumnHeader, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            Binding="{Binding SourceDisplay}"
-                                                            Width="140" />
+                                        <DataGridTextColumn Binding="{Binding SourceDisplay}"
+                                                            Width="140">
+                                            <DataGridTextColumn.HeaderTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DataContext.LibrarySourceColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                                                </DataTemplate>
+                                            </DataGridTextColumn.HeaderTemplate>
+                                        </DataGridTextColumn>
                                         <DataGridTextColumn Header="Status"
                                                             Binding="{Binding StatusDisplay}"
                                                             Width="70" />

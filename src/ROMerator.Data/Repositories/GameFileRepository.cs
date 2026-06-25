@@ -205,10 +205,15 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
                    c.name,
                    c.root_path,
                    p.name,
-                   (SELECT COUNT(*) FROM archive_entries ae WHERE ae.container_file_id = f.id) AS archive_entry_count
+                   COALESCE(ae.archive_entry_count, 0) AS archive_entry_count
             FROM files f
             INNER JOIN collections c ON c.id = f.collection_id
             INNER JOIN platforms p ON p.id = f.platform_id
+            LEFT JOIN (
+                SELECT container_file_id, COUNT(*) AS archive_entry_count
+                FROM archive_entries
+                GROUP BY container_file_id
+            ) ae ON ae.container_file_id = f.id
             {whereClause}
             """;
         configure(command);

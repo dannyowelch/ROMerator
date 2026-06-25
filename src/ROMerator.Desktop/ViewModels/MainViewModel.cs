@@ -34,6 +34,10 @@ public partial class MainViewModel : ObservableObject
     private long? _currentScanningCollectionId;
     private readonly Dictionary<long, EntityScanProgress> _collectionScanProgress = new();
     private readonly Dictionary<long, EntityScanProgress> _platformScanProgress = new();
+    private CancellationTokenSource? _libraryLoadCancellation;
+    private IReadOnlyList<PlatformLibraryEntry>? _libraryCache;
+    private bool _libraryShowPlatformColumn;
+    private int _libraryLoadGeneration;
 
     private sealed record EntityScanProgress(string StatusText, bool IsIndeterminate, double ProgressValue);
 
@@ -358,9 +362,9 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnPlatformEditorSlugChanged(string value) => SavePlatformCommand.NotifyCanExecuteChanged();
 
-    partial void OnCollectionSearchTextChanged(string value) => RefreshLibrary();
+    partial void OnCollectionSearchTextChanged(string value) => ApplyLibraryFilters();
 
-    partial void OnCollectionDuplicatesOnlyChanged(bool value) => RefreshLibrary();
+    partial void OnCollectionDuplicatesOnlyChanged(bool value) => ApplyLibraryFilters();
 
     partial void OnCollectionIncludeMissingChanged(bool value) => RefreshLibrary();
 
@@ -1066,36 +1070,86 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRefreshLibrary))]
     private void RefreshLibrary()
     {
-        CollectionEntries.Clear();
-        CollectionSetMembers.Clear();
-        CollectionSetDetailText = string.Empty;
-        SelectedCollectionEntry = null;
-        SelectedCollectionSetMember = null;
-        _selectedCollectionFileIds = [];
+        _ = RefreshLibraryAsync();
+    }
 
-        if (IsPlatformEditing && PlatformEditorId != 0)
+    private async Task RefreshLibraryAsync()
+    {
+        _libraryLoadCancellation?.Cancel();
+        _libraryLoadCancellation?.Dispose();
+        var loadCancellation = new CancellationTokenSource();
+        _libraryLoadCancellation = loadCancellation;
+        var token = loadCancellation.Token;
+        var loadGeneration = ++_libraryLoadGeneration;
+
+        ClearLibrarySelectionState();
+        CollectionSummaryText = "Loading library...";
+
+        try
         {
-            PopulateLibraryEntries(_libraryService.GetPlatformLibrary(
-                PlatformEditorId,
-                includeMissing: CollectionIncludeMissing,
-                searchText: CollectionSearchText,
-                duplicatesOnly: CollectionDuplicatesOnly),
-                showPlatformColumn: true);
+            IReadOnlyList<PlatformLibraryEntry>? loadedEntries = null;
+            var showPlatformColumn = false;
+
+            if (IsPlatformEditing && PlatformEditorId != 0)
+            {
+                var platformId = PlatformEditorId;
+                var includeMissing = CollectionIncludeMissing;
+                showPlatformColumn = true;
+                loadedEntries = await Task.Run(
+                    () => _libraryService.LoadPlatformLibrary(platformId, includeMissing),
+                    token).ConfigureAwait(true);
+            }
+            else if (IsCollectionEditing && CollectionEditorId != 0)
+            {
+                var collectionId = CollectionEditorId;
+                var includeMissing = CollectionIncludeMissing;
+                loadedEntries = await Task.Run(
+                    () => _libraryService.LoadCollectionLibrary(collectionId, includeMissing),
+                    token).ConfigureAwait(true);
+            }
+
+            if (token.IsCancellationRequested || loadGeneration != _libraryLoadGeneration)
+            {
+                return;
+            }
+
+            if (loadedEntries is null)
+            {
+                _libraryCache = null;
+                CollectionSummaryText = string.Empty;
+                return;
+            }
+
+            _libraryCache = loadedEntries;
+            _libraryShowPlatformColumn = showPlatformColumn;
+            ApplyLibraryFilters();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _libraryCache = null;
+            CollectionSummaryText = string.Empty;
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Load Library", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ApplyLibraryFilters()
+    {
+        if (_libraryCache is null)
+        {
             return;
         }
 
-        if (IsCollectionEditing && CollectionEditorId != 0)
-        {
-            PopulateLibraryEntries(_libraryService.GetCollectionLibrary(
-                CollectionEditorId,
-                includeMissing: CollectionIncludeMissing,
-                searchText: CollectionSearchText,
-                duplicatesOnly: CollectionDuplicatesOnly),
-                showPlatformColumn: false);
-            return;
-        }
+        var filtered = _libraryService.FilterLibrary(
+            _libraryCache,
+            CollectionSearchText,
+            CollectionDuplicatesOnly);
 
-        CollectionSummaryText = string.Empty;
+        ClearLibrarySelectionState();
+        PopulateLibraryEntries(filtered, _libraryShowPlatformColumn);
     }
 
     private void PopulateLibraryEntries(IReadOnlyList<PlatformLibraryEntry> entries, bool showPlatformColumn)
@@ -1109,6 +1163,16 @@ public partial class MainViewModel : ObservableObject
         CollectionSummaryText =
             $"{summary.TotalCount} ROM(s) shown | {summary.HashDuplicateCount} hash duplicate(s) | " +
             $"{summary.SimilarFilenameDuplicateCount} similar title(s)";
+    }
+
+    private void ClearLibrarySelectionState()
+    {
+        CollectionEntries.Clear();
+        CollectionSetMembers.Clear();
+        CollectionSetDetailText = string.Empty;
+        SelectedCollectionEntry = null;
+        SelectedCollectionSetMember = null;
+        _selectedCollectionFileIds = [];
     }
 
     private bool CanRefreshLibrary() => IsPlatformEditing || IsCollectionEditing;
@@ -1413,12 +1477,12 @@ public partial class MainViewModel : ObservableObject
 
     private void ClearLibrary()
     {
-        CollectionEntries.Clear();
-        CollectionSetMembers.Clear();
-        CollectionSetDetailText = string.Empty;
-        SelectedCollectionEntry = null;
-        SelectedCollectionSetMember = null;
-        _selectedCollectionFileIds = [];
+        _libraryLoadCancellation?.Cancel();
+        _libraryLoadCancellation?.Dispose();
+        _libraryLoadCancellation = null;
+        _libraryCache = null;
+        ++_libraryLoadGeneration;
+        ClearLibrarySelectionState();
         CollectionSummaryText = string.Empty;
     }
 }

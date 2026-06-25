@@ -82,4 +82,6 @@ public interface IRomSetRepository
     void DeleteSet(long setId);
 
     IReadOnlyList<RomSetMemberDetail> GetMemberDetails(long setId);
+
+    IReadOnlyDictionary<long, IReadOnlyList<RomSetMemberDetail>> GetMemberDetailsBySetIds(IReadOnlyList<long> setIds);
 }
