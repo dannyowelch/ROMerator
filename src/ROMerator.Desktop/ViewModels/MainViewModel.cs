@@ -29,8 +29,13 @@ public partial class MainViewModel : ObservableObject
     private bool _suppressFolderUpdate;
     private CancellationTokenSource? _scanCancellation;
     private bool _isScanAllActive;
+    private int _activeScanCount;
     private long? _currentScanningPlatformId;
     private long? _currentScanningCollectionId;
+    private readonly Dictionary<long, EntityScanProgress> _collectionScanProgress = new();
+    private readonly Dictionary<long, EntityScanProgress> _platformScanProgress = new();
+
+    private sealed record EntityScanProgress(string StatusText, bool IsIndeterminate, double ProgressValue);
 
     public MainViewModel(
         PlatformService platformService,
@@ -63,12 +68,6 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<CollectionSetMemberViewModel> CollectionSetMembers { get; } = [];
 
     private IReadOnlyList<long> _selectedCollectionFileIds = [];
-
-    public IReadOnlyList<ScanLocationTierHint> TierHintOptions { get; } =
-    [
-        ScanLocationTierHint.Neutral,
-        ScanLocationTierHint.CuratedSource
-    ];
 
     [ObservableProperty]
     private SidebarSection _sidebarSection = SidebarSection.Collections;
@@ -187,23 +186,91 @@ public partial class MainViewModel : ObservableObject
 
     public bool CanScanAllCollections => !IsScanning && RomCollections.Any(collection => HasScannableCollection(collection.Id));
 
-    public string FooterStatusText => IsScanning && !string.IsNullOrWhiteSpace(ScanStatusText)
-        ? ScanStatusText
-        : StatusMessage;
+    public bool IsCollectionEditorScanActive =>
+        IsCollectionEditing
+        && CollectionEditorId != 0
+        && GetCollectionListItem(CollectionEditorId)?.ScanStatus == PlatformScanStatus.Scanning;
+
+    public string CollectionEditorScanStatusText =>
+        _collectionScanProgress.TryGetValue(CollectionEditorId, out var progress) ? progress.StatusText : string.Empty;
+
+    public double CollectionEditorScanProgressValue =>
+        _collectionScanProgress.TryGetValue(CollectionEditorId, out var progress) ? progress.ProgressValue : 0;
+
+    public bool IsCollectionEditorScanIndeterminate =>
+        !_collectionScanProgress.TryGetValue(CollectionEditorId, out var progress) || progress.IsIndeterminate;
+
+    public bool IsPlatformEditorScanActive =>
+        IsPlatformEditing
+        && PlatformEditorId != 0
+        && GetPlatformListItem(PlatformEditorId)?.ScanStatus == PlatformScanStatus.Scanning;
+
+    public string PlatformEditorScanStatusText =>
+        _platformScanProgress.TryGetValue(PlatformEditorId, out var progress) ? progress.StatusText : string.Empty;
+
+    public double PlatformEditorScanProgressValue =>
+        _platformScanProgress.TryGetValue(PlatformEditorId, out var progress) ? progress.ProgressValue : 0;
+
+    public bool IsPlatformEditorScanIndeterminate =>
+        !_platformScanProgress.TryGetValue(PlatformEditorId, out var progress) || progress.IsIndeterminate;
+
+    public string FooterStatusText
+    {
+        get
+        {
+            var activeScanTexts = RomCollections
+                .Where(collection => collection.ScanStatus == PlatformScanStatus.Scanning)
+                .Select(collection => FormatEntityScanFooterText(collection.Name, collection.Id, _collectionScanProgress))
+                .Concat(Platforms
+                    .Where(platform => platform.ScanStatus == PlatformScanStatus.Scanning)
+                    .Select(platform => FormatEntityScanFooterText(platform.Name, platform.Id, _platformScanProgress)))
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .ToList();
+
+            if (activeScanTexts.Count > 0)
+            {
+                return string.Join(" | ", activeScanTexts);
+            }
+
+            return IsScanning && !string.IsNullOrWhiteSpace(ScanStatusText)
+                ? ScanStatusText
+                : StatusMessage;
+        }
+    }
 
     public void SetDatabasePath(string path) => DatabasePath = path;
 
-    public void LoadRomCollections()
+    public void LoadRomCollections() => ReloadRomCollections();
+
+    private void ReloadRomCollections(long? selectId = null)
     {
+        var scanStatuses = RomCollections.ToDictionary(collection => collection.Id, collection => collection.ScanStatus);
+
         RomCollections.Clear();
         foreach (var collection in _collectionService.GetAllCollections())
         {
+            var scanStatus = scanStatuses.GetValueOrDefault(collection.Id, PlatformScanStatus.None);
+            if (scanStatus == PlatformScanStatus.None && _collectionScanProgress.ContainsKey(collection.Id))
+            {
+                scanStatus = PlatformScanStatus.Scanning;
+            }
+
             RomCollections.Add(new RomCollectionListItemViewModel
             {
                 Id = collection.Id,
-                Name = collection.Name
+                Name = collection.Name,
+                ScanStatus = scanStatus
             });
         }
+
+        if (selectId is not null)
+        {
+            SelectedRomCollection = RomCollections.FirstOrDefault(collection => collection.Id == selectId.Value);
+        }
+
+        NotifyScanCommandStates();
+        NotifyCollectionEditorScanState();
+        OnPropertyChanged(nameof(FooterStatusText));
     }
 
     public void LoadPlatforms()
@@ -262,6 +329,7 @@ public partial class MainViewModel : ObservableObject
         SelectedPlatform = null;
         IsPlatformEditing = false;
         LoadCollectionIntoEditor(value.Id);
+        NotifyCollectionEditorScanState();
     }
 
     partial void OnSelectedPlatformChanged(PlatformListItemViewModel? value)
@@ -274,6 +342,7 @@ public partial class MainViewModel : ObservableObject
         SelectedRomCollection = null;
         IsCollectionEditing = false;
         LoadPlatformIntoEditor(value.Id);
+        NotifyPlatformEditorScanState();
     }
 
     partial void OnPlatformEditorNameChanged(string value)
@@ -304,6 +373,8 @@ public partial class MainViewModel : ObservableObject
     partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(FooterStatusText));
 
     partial void OnScanStatusTextChanged(string value) => OnPropertyChanged(nameof(FooterStatusText));
+
+    partial void OnCollectionEditorIdChanged(long value) => NotifyCollectionEditorScanState();
 
     [RelayCommand]
     private void OpenBulkImportWizard()
@@ -616,9 +687,19 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            FinishScanSession();
+            _collectionScanProgress.Clear();
+            _platformScanProgress.Clear();
+            _activeScanCount = 0;
+            IsScanning = false;
+            IsScanIndeterminate = true;
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
             _isScanAllActive = false;
             _currentScanningCollectionId = null;
+            NotifyCollectionEditorScanState();
+            NotifyPlatformEditorScanState();
+            NotifyScanCommandStates();
+            OnPropertyChanged(nameof(FooterStatusText));
         }
     }
 
@@ -635,25 +716,29 @@ public partial class MainViewModel : ObservableObject
 
     private async Task RunCollectionScanAsync(long collectionId, string collectionName)
     {
-        _scanCancellation = new CancellationTokenSource();
-        IsScanning = true;
-        _isScanAllActive = false;
+        var scanCancellation = new CancellationTokenSource();
+        _scanCancellation = scanCancellation;
+        BeginScanSession();
         IsScanIndeterminate = true;
         ScanProgressValue = 0;
+        UpdateCollectionScanProgress(collectionId, CreateStartingScanProgress());
         ScanStatusText = "Starting scan...";
         SetCollectionScanStatus(collectionId, PlatformScanStatus.Scanning);
         _currentScanningCollectionId = collectionId;
 
         try
         {
-            var result = await ExecuteCollectionScanAsync(collectionId, collectionName, _scanCancellation.Token);
+            var result = await ExecuteCollectionScanAsync(collectionId, collectionName, scanCancellation.Token);
             if (result is not null)
             {
                 SetCollectionScanStatus(collectionId, PlatformScanStatus.Completed);
                 StatusMessage = FormatScanResultMessage(collectionName, result);
                 ScanStatusText = StatusMessage;
                 RefreshLibrary();
-                SelectedDetailTabIndex = 1;
+                if (CollectionEditorId == collectionId)
+                {
+                    SelectedDetailTabIndex = 1;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -671,31 +756,37 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            FinishScanSession();
+            _collectionScanProgress.Remove(collectionId);
+            NotifyCollectionEditorScanState();
+            EndScanSession(scanCancellation);
         }
     }
 
     private async Task RunPlatformScanAsync(long platformId, string platformName)
     {
-        _scanCancellation = new CancellationTokenSource();
-        IsScanning = true;
-        _isScanAllActive = false;
+        var scanCancellation = new CancellationTokenSource();
+        _scanCancellation = scanCancellation;
+        BeginScanSession();
         IsScanIndeterminate = true;
         ScanProgressValue = 0;
+        UpdatePlatformScanProgress(platformId, CreateStartingScanProgress());
         ScanStatusText = "Starting scan...";
         SetPlatformScanStatus(platformId, PlatformScanStatus.Scanning);
         _currentScanningPlatformId = platformId;
 
         try
         {
-            var result = await ExecutePlatformScanAsync(platformId, platformName, _scanCancellation.Token);
+            var result = await ExecutePlatformScanAsync(platformId, platformName, scanCancellation.Token);
             if (result is not null)
             {
                 SetPlatformScanStatus(platformId, PlatformScanStatus.Completed);
                 StatusMessage = FormatScanResultMessage(platformName, result);
                 ScanStatusText = StatusMessage;
                 RefreshLibrary();
-                SelectedDetailTabIndex = 1;
+                if (PlatformEditorId == platformId)
+                {
+                    SelectedDetailTabIndex = 1;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -713,7 +804,9 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            FinishScanSession();
+            _platformScanProgress.Remove(platformId);
+            NotifyPlatformEditorScanState();
+            EndScanSession(scanCancellation);
         }
     }
 
@@ -722,7 +815,7 @@ public partial class MainViewModel : ObservableObject
         string collectionName,
         CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(UpdateScanProgress);
+        var progress = new Progress<ScanProgress>(update => UpdateCollectionScanProgress(collectionId, update));
         return await _scanService.ScanCollectionAsync(collectionId, progress, cancellationToken);
     }
 
@@ -731,19 +824,39 @@ public partial class MainViewModel : ObservableObject
         string platformName,
         CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(UpdateScanProgress);
+        var progress = new Progress<ScanProgress>(update => UpdatePlatformScanProgress(platformId, update));
         return await _scanService.ScanPlatformAsync(platformId, progress, cancellationToken);
     }
 
-    private void FinishScanSession()
+    private void BeginScanSession()
     {
+        _isScanAllActive = false;
+        _activeScanCount++;
+        IsScanning = true;
+    }
+
+    private void EndScanSession(CancellationTokenSource scanCancellation)
+    {
+        if (ReferenceEquals(_scanCancellation, scanCancellation))
+        {
+            _scanCancellation = null;
+        }
+
+        scanCancellation.Dispose();
+        _activeScanCount = Math.Max(0, _activeScanCount - 1);
+        if (_activeScanCount > 0)
+        {
+            NotifyScanCommandStates();
+            OnPropertyChanged(nameof(FooterStatusText));
+            return;
+        }
+
         IsScanning = false;
         IsScanIndeterminate = true;
-        _scanCancellation?.Dispose();
-        _scanCancellation = null;
         _currentScanningPlatformId = null;
         _currentScanningCollectionId = null;
         NotifyScanCommandStates();
+        OnPropertyChanged(nameof(FooterStatusText));
     }
 
     private static string FormatScanResultMessage(string label, ScanResult result) =>
@@ -759,9 +872,69 @@ public partial class MainViewModel : ObservableObject
         ScanStatusText = "Cancelling scan...";
     }
 
-    private void UpdateScanProgress(ScanProgress progress)
+    private void UpdateCollectionScanProgress(long collectionId, ScanProgress progress)
     {
-        var phaseText = progress.Phase switch
+        var entityProgress = CreateEntityScanProgress(progress);
+        _collectionScanProgress[collectionId] = entityProgress;
+        UpdateGlobalScanProgress(entityProgress);
+
+        if (_isScanAllActive && _currentScanningCollectionId == collectionId)
+        {
+            var name = GetCollectionListItem(collectionId)?.Name;
+            ScanStatusText = !string.IsNullOrWhiteSpace(name)
+                ? $"{name}: {entityProgress.StatusText}"
+                : entityProgress.StatusText;
+        }
+
+        if (CollectionEditorId == collectionId)
+        {
+            NotifyCollectionEditorScanState();
+        }
+
+        OnPropertyChanged(nameof(FooterStatusText));
+    }
+
+    private void UpdatePlatformScanProgress(long platformId, ScanProgress progress)
+    {
+        var entityProgress = CreateEntityScanProgress(progress);
+        _platformScanProgress[platformId] = entityProgress;
+        UpdateGlobalScanProgress(entityProgress);
+
+        if (_isScanAllActive && _currentScanningPlatformId == platformId)
+        {
+            var name = GetPlatformListItem(platformId)?.Name;
+            ScanStatusText = !string.IsNullOrWhiteSpace(name)
+                ? $"{name}: {entityProgress.StatusText}"
+                : entityProgress.StatusText;
+        }
+
+        if (PlatformEditorId == platformId)
+        {
+            NotifyPlatformEditorScanState();
+        }
+
+        OnPropertyChanged(nameof(FooterStatusText));
+    }
+
+    private void UpdateGlobalScanProgress(EntityScanProgress progress)
+    {
+        IsScanIndeterminate = progress.IsIndeterminate;
+        ScanProgressValue = progress.ProgressValue;
+    }
+
+    private static ScanProgress CreateStartingScanProgress() =>
+        new() { Phase = ScanPhase.Starting };
+
+    private static EntityScanProgress CreateEntityScanProgress(ScanProgress progress)
+    {
+        var phaseText = FormatScanPhaseText(progress);
+        var isIndeterminate = progress.FilesProcessed <= 0;
+        var progressValue = progress.FilesProcessed > 0 ? progress.FilesProcessed : 0;
+        return new EntityScanProgress(phaseText, isIndeterminate, progressValue);
+    }
+
+    private static string FormatScanPhaseText(ScanProgress progress) =>
+        progress.Phase switch
         {
             ScanPhase.Starting => "Starting scan...",
             ScanPhase.ScanningLocation => $"Scanning {progress.ScanLocationPath}",
@@ -772,33 +945,28 @@ public partial class MainViewModel : ObservableObject
             _ => "Scanning..."
         };
 
-        if (_isScanAllActive)
-        {
-            if (_currentScanningCollectionId is long collectionId)
-            {
-                var name = GetCollectionListItem(collectionId)?.Name;
-                ScanStatusText = !string.IsNullOrWhiteSpace(name) ? $"{name}: {phaseText}" : phaseText;
-            }
-            else if (_currentScanningPlatformId is long platformId)
-            {
-                var name = GetPlatformListItem(platformId)?.Name;
-                ScanStatusText = !string.IsNullOrWhiteSpace(name) ? $"{name}: {phaseText}" : phaseText;
-            }
-            else
-            {
-                ScanStatusText = phaseText;
-            }
-        }
-        else
-        {
-            ScanStatusText = phaseText;
-        }
+    private static string FormatEntityScanFooterText(
+        string entityName,
+        long entityId,
+        IReadOnlyDictionary<long, EntityScanProgress> progressById) =>
+        progressById.TryGetValue(entityId, out var progress)
+            ? $"{entityName}: {progress.StatusText}"
+            : $"{entityName}: Scanning...";
 
-        if (progress.FilesProcessed > 0)
-        {
-            IsScanIndeterminate = false;
-            ScanProgressValue = progress.FilesProcessed;
-        }
+    private void NotifyCollectionEditorScanState()
+    {
+        OnPropertyChanged(nameof(IsCollectionEditorScanActive));
+        OnPropertyChanged(nameof(CollectionEditorScanStatusText));
+        OnPropertyChanged(nameof(CollectionEditorScanProgressValue));
+        OnPropertyChanged(nameof(IsCollectionEditorScanIndeterminate));
+    }
+
+    private void NotifyPlatformEditorScanState()
+    {
+        OnPropertyChanged(nameof(IsPlatformEditorScanActive));
+        OnPropertyChanged(nameof(PlatformEditorScanStatusText));
+        OnPropertyChanged(nameof(PlatformEditorScanProgressValue));
+        OnPropertyChanged(nameof(IsPlatformEditorScanIndeterminate));
     }
 
     private void NotifyScanCommandStates()
@@ -1154,25 +1322,7 @@ public partial class MainViewModel : ObservableObject
         NotifyScanCommandStates();
     }
 
-    private void RefreshCollectionList(long? selectId = null)
-    {
-        RomCollections.Clear();
-        foreach (var collection in _collectionService.GetAllCollections())
-        {
-            RomCollections.Add(new RomCollectionListItemViewModel
-            {
-                Id = collection.Id,
-                Name = collection.Name
-            });
-        }
-
-        if (selectId is not null)
-        {
-            SelectedRomCollection = RomCollections.FirstOrDefault(collection => collection.Id == selectId.Value);
-        }
-
-        NotifyScanCommandStates();
-    }
+    private void RefreshCollectionList(long? selectId = null) => ReloadRomCollections(selectId);
 
     private static PlatformListItemViewModel CreatePlatformListItem(long id, string name) =>
         new() { Id = id, Name = name };
@@ -1190,6 +1340,13 @@ public partial class MainViewModel : ObservableObject
         {
             platform.ScanStatus = status;
         }
+
+        if (PlatformEditorId == platformId)
+        {
+            NotifyPlatformEditorScanState();
+        }
+
+        OnPropertyChanged(nameof(FooterStatusText));
     }
 
     private void SetCollectionScanStatus(long collectionId, PlatformScanStatus status)
@@ -1199,6 +1356,13 @@ public partial class MainViewModel : ObservableObject
         {
             collection.ScanStatus = status;
         }
+
+        if (CollectionEditorId == collectionId)
+        {
+            NotifyCollectionEditorScanState();
+        }
+
+        OnPropertyChanged(nameof(FooterStatusText));
     }
 
     private void ResetAllPlatformScanStatuses()

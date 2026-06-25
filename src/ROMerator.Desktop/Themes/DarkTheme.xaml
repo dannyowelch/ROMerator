@@ -29,6 +29,9 @@
     <Color x:Key="Color.ScanRowFailed">#3D2A33</Color>
     <Color x:Key="Color.ScanRowCancelled">#3D3828</Color>
     <Color x:Key="Color.ScanRowSkipped">#232330</Color>
+    <Color x:Key="Color.SidebarHover">#313244</Color>
+    <Color x:Key="Color.SidebarSelected">#2A3548</Color>
+    <Color x:Key="Color.SidebarSelectedHover">#31425C</Color>
 
     <SolidColorBrush x:Key="Brush.Background" Color="{StaticResource Color.Base}" />
     <SolidColorBrush x:Key="Brush.Mantle" Color="{StaticResource Color.Mantle}" />
@@ -57,6 +60,9 @@
     <SolidColorBrush x:Key="Brush.ScanRowFailed" Color="{StaticResource Color.ScanRowFailed}" />
     <SolidColorBrush x:Key="Brush.ScanRowCancelled" Color="{StaticResource Color.ScanRowCancelled}" />
     <SolidColorBrush x:Key="Brush.ScanRowSkipped" Color="{StaticResource Color.ScanRowSkipped}" />
+    <SolidColorBrush x:Key="Brush.SidebarHover" Color="{StaticResource Color.SidebarHover}" />
+    <SolidColorBrush x:Key="Brush.SidebarSelected" Color="{StaticResource Color.SidebarSelected}" />
+    <SolidColorBrush x:Key="Brush.SidebarSelectedHover" Color="{StaticResource Color.SidebarSelectedHover}" />
 
     <Style TargetType="Window">
         <Setter Property="Background" Value="{StaticResource Brush.Background}" />
@@ -179,17 +185,27 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="Border"
                             Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="2,0,0,0"
                             CornerRadius="4"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Border" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
+                            <Setter TargetName="Border" Property="Background" Value="{StaticResource Brush.SidebarHover}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Border" Property="Background" Value="{StaticResource Brush.Surface1}" />
+                            <Setter TargetName="Border" Property="Background" Value="{StaticResource Brush.SidebarSelected}" />
+                            <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Border" Property="Background" Value="{StaticResource Brush.SidebarSelectedHover}" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
