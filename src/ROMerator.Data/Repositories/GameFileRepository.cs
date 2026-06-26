@@ -222,6 +222,26 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             command => command.Parameters.AddWithValue("$collectionId", collectionId),
             includeMissing);
 
+    public IReadOnlySet<long> GetPlatformIdsWithGameFiles(bool includeMissing = false)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = includeMissing
+            ? "SELECT DISTINCT platform_id FROM files;"
+            : "SELECT DISTINCT platform_id FROM files WHERE status = 'active';";
+
+        var platformIds = new HashSet<long>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            platformIds.Add(reader.GetInt64(0));
+        }
+
+        return platformIds;
+    }
+
     public IReadOnlyList<ArchiveEntry> GetArchiveEntries(long containerFileId)
     {
         using var connection = connectionFactory.CreateConnection();

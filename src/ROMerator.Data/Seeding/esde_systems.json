@@ -2207,7 +2207,10 @@
         "slug":  "xbox360",
         "name":  "Microsoft Xbox 360",
         "scanExtensions":  [
-
+                               "iso",
+                               "lnk",
+                               "xex",
+                               "zar"
                            ]
     },
     {

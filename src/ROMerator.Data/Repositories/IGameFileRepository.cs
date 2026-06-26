@@ -66,6 +66,8 @@ public interface IGameFileRepository
 
     IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false);
 
+    IReadOnlySet<long> GetPlatformIdsWithGameFiles(bool includeMissing = false);
+
     IReadOnlyList<ArchiveEntry> GetArchiveEntries(long containerFileId);
 
     IReadOnlyDictionary<long, string> GetPrimaryArchiveEntrySha1ByContainerFileIds(

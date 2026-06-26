@@ -4,9 +4,13 @@ namespace ROMerator.Desktop.ViewModels;
 
 public partial class PlatformListItemViewModel : ObservableObject
 {
+    public const long SeparatorId = -1;
+
     public required long Id { get; init; }
 
     public required string Name { get; init; }
+
+    public bool IsSeparator { get; init; }
 
     [ObservableProperty]
     private PlatformScanStatus _scanStatus;

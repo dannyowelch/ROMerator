@@ -261,7 +261,7 @@ public partial class MainViewModel : ObservableObject
                 .Where(collection => collection.ScanStatus == PlatformScanStatus.Scanning)
                 .Select(collection => FormatEntityScanFooterText(collection.Name, collection.Id, _collectionScanProgress))
                 .Concat(Platforms
-                    .Where(platform => platform.ScanStatus == PlatformScanStatus.Scanning)
+                    .Where(platform => !platform.IsSeparator && platform.ScanStatus == PlatformScanStatus.Scanning)
                     .Select(platform => FormatEntityScanFooterText(platform.Name, platform.Id, _platformScanProgress)))
                 .Where(text => !string.IsNullOrWhiteSpace(text))
                 .ToList();
@@ -314,13 +314,8 @@ public partial class MainViewModel : ObservableObject
 
     public void LoadPlatforms()
     {
-        Platforms.Clear();
-        foreach (var platform in _platformService.GetAllPlatforms())
-        {
-            Platforms.Add(CreatePlatformListItem(platform.Id, platform.Name));
-        }
-
-        StatusMessage = $"{Platforms.Count} platform(s), {RomCollections.Count} collection(s) loaded";
+        PopulatePlatformList();
+        StatusMessage = $"{Platforms.Count(platform => !platform.IsSeparator)} platform(s), {RomCollections.Count} collection(s) loaded";
         NotifyScanCommandStates();
     }
 
@@ -373,8 +368,16 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedPlatformChanged(PlatformListItemViewModel? value)
     {
-        if (value is null)
+        if (value is null || value.IsSeparator)
         {
+            if (value?.IsSeparator == true)
+            {
+                var separatorIndex = Platforms.IndexOf(value);
+                SelectedPlatform = Platforms
+                    .Take(separatorIndex)
+                    .LastOrDefault(platform => !platform.IsSeparator);
+            }
+
             return;
         }
 
@@ -885,6 +888,7 @@ public partial class MainViewModel : ObservableObject
             NotifyCollectionEditorScanState();
             NotifyPlatformEditorScanState();
             NotifyScanCommandStates();
+            RefreshPlatformList();
             OnPropertyChanged(nameof(FooterStatusText));
         }
     }
@@ -921,9 +925,10 @@ public partial class MainViewModel : ObservableObject
                 StatusMessage = FormatScanResultMessage(collectionName, result);
                 ScanStatusText = StatusMessage;
                 RefreshLibrary();
+                RefreshPlatformList();
                 if (CollectionEditorId == collectionId)
                 {
-                    SelectedDetailTabIndex = 1;
+                    SelectedDetailTabIndex = 0;
                 }
             }
         }
@@ -969,9 +974,10 @@ public partial class MainViewModel : ObservableObject
                 StatusMessage = FormatScanResultMessage(platformName, result);
                 ScanStatusText = StatusMessage;
                 RefreshLibrary();
+                RefreshPlatformList(selectId: platformId);
                 if (PlatformEditorId == platformId)
                 {
-                    SelectedDetailTabIndex = 1;
+                    SelectedDetailTabIndex = 0;
                 }
             }
         }
@@ -1226,6 +1232,7 @@ public partial class MainViewModel : ObservableObject
             : string.Join(", ", collectionNames);
 
         LibrarySourceColumnHeader = "Collection";
+        SelectedDetailTabIndex = 0;
         RefreshLibrary();
         NotifyScanCommandStates();
         StatusMessage = $"Editing platform '{platform.Name}'";
@@ -1248,6 +1255,7 @@ public partial class MainViewModel : ObservableObject
         LoadCollectionFolderMappings(collectionId);
 
         LibrarySourceColumnHeader = "Platform";
+        SelectedDetailTabIndex = 0;
         RefreshLibrary();
         NotifyScanCommandStates();
         StatusMessage = $"Editing collection '{collection.Name}'";
@@ -1743,27 +1751,72 @@ public partial class MainViewModel : ObservableObject
 
     private void RefreshPlatformList(long? selectId = null)
     {
-        Platforms.Clear();
-        foreach (var platform in _platformService.GetAllPlatforms())
-        {
-            Platforms.Add(CreatePlatformListItem(platform.Id, platform.Name));
-        }
-
-        if (selectId is not null)
-        {
-            SelectedPlatform = Platforms.FirstOrDefault(platform => platform.Id == selectId.Value);
-        }
-
+        PopulatePlatformList(selectId);
         NotifyScanCommandStates();
+    }
+
+    private void PopulatePlatformList(long? selectId = null)
+    {
+        var previousSelectionId = selectId ?? SelectedPlatform?.Id;
+        var scanStatuses = Platforms
+            .Where(platform => !platform.IsSeparator)
+            .ToDictionary(platform => platform.Id, platform => platform.ScanStatus);
+        var platformsWithContent = _libraryService.GetPlatformIdsWithLibraryContent();
+        var allPlatforms = _platformService.GetAllPlatforms();
+
+        var withContent = allPlatforms
+            .Where(platform => platformsWithContent.Contains(platform.Id))
+            .OrderBy(platform => platform.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var withoutContent = allPlatforms
+            .Where(platform => !platformsWithContent.Contains(platform.Id))
+            .OrderBy(platform => platform.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        Platforms.Clear();
+
+        foreach (var platform in withContent)
+        {
+            Platforms.Add(CreatePlatformListItem(
+                platform.Id,
+                platform.Name,
+                scanStatuses.GetValueOrDefault(platform.Id)));
+        }
+
+        if (withContent.Count > 0 && withoutContent.Count > 0)
+        {
+            Platforms.Add(CreatePlatformSeparator());
+        }
+
+        foreach (var platform in withoutContent)
+        {
+            Platforms.Add(CreatePlatformListItem(
+                platform.Id,
+                platform.Name,
+                scanStatuses.GetValueOrDefault(platform.Id)));
+        }
+
+        if (previousSelectionId is not null)
+        {
+            SelectedPlatform = Platforms.FirstOrDefault(platform => platform.Id == previousSelectionId.Value);
+        }
     }
 
     private void RefreshCollectionList(long? selectId = null) => ReloadRomCollections(selectId);
 
-    private static PlatformListItemViewModel CreatePlatformListItem(long id, string name) =>
-        new() { Id = id, Name = name };
+    private static PlatformListItemViewModel CreatePlatformListItem(
+        long id,
+        string name,
+        PlatformScanStatus scanStatus = PlatformScanStatus.None) =>
+        new() { Id = id, Name = name, ScanStatus = scanStatus };
+
+    private static PlatformListItemViewModel CreatePlatformSeparator() =>
+        new() { Id = SeparatorId, Name = string.Empty, IsSeparator = true };
+
+    private const long SeparatorId = PlatformListItemViewModel.SeparatorId;
 
     private PlatformListItemViewModel? GetPlatformListItem(long platformId) =>
-        Platforms.FirstOrDefault(platform => platform.Id == platformId);
+        Platforms.FirstOrDefault(platform => !platform.IsSeparator && platform.Id == platformId);
 
     private RomCollectionListItemViewModel? GetCollectionListItem(long collectionId) =>
         RomCollections.FirstOrDefault(collection => collection.Id == collectionId);
@@ -1802,7 +1855,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetAllPlatformScanStatuses()
     {
-        foreach (var platform in Platforms)
+        foreach (var platform in Platforms.Where(platform => !platform.IsSeparator))
         {
             platform.ScanStatus = PlatformScanStatus.None;
         }

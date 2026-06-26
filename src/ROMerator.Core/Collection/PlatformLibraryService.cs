@@ -50,6 +50,9 @@ public sealed class PlatformLibraryService
             _romSetRepository.GetByCollectionId(collectionId),
             includeMissing);
 
+    public IReadOnlySet<long> GetPlatformIdsWithLibraryContent(bool includeMissing = false) =>
+        _gameFileRepository.GetPlatformIdsWithGameFiles(includeMissing);
+
     public IReadOnlyList<PlatformLibraryEntry> FilterLibrary(
         IReadOnlyList<PlatformLibraryEntry> entries,
         string? searchText = null,
