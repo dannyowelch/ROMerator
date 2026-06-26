@@ -161,7 +161,19 @@ public sealed class ScanService : IScanService
             return;
         }
 
-        var filePaths = DirectoryEnumerator.EnumerateCandidateFiles(folderAbsolutePath).ToList();
+        var platform = _platformService.GetPlatform(folder.PlatformId);
+        IReadOnlyList<string>? systemInfoPaths = null;
+        if (platform is not null && !PlatformSettingsService.HasCustomScanExtensions(platform))
+        {
+            var systemInfoPath = Path.Combine(folderAbsolutePath, "systeminfo.txt");
+            if (File.Exists(systemInfoPath))
+            {
+                systemInfoPaths = [systemInfoPath];
+            }
+        }
+
+        var extensionFilter = PlatformSettingsService.CreateFilter(platform, systemInfoPaths);
+        var filePaths = DirectoryEnumerator.EnumerateCandidateFiles(folderAbsolutePath, extensionFilter).ToList();
         var seenRelativePaths = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var parallelism = hashingOptions.ResolveScanParallelism();
 
@@ -185,7 +197,7 @@ public sealed class ScanService : IScanService
 
                     Report(progress, ScanPhase.Hashing, absolutePath, locationLabel, result);
 
-                    if (RomExtensionFilter.IsArchive(absolutePath))
+                    if (extensionFilter.IsArchive(absolutePath))
                     {
                         await ProcessArchiveAsync(
                             collection,
@@ -194,6 +206,7 @@ public sealed class ScanService : IScanService
                             absolutePath,
                             hashingOptions,
                             skipHashExtensions,
+                            extensionFilter,
                             result,
                             parallelCancellationToken);
                     }
@@ -263,6 +276,7 @@ public sealed class ScanService : IScanService
         string absolutePath,
         GlobalOptions hashingOptions,
         HashSet<string> skipHashExtensions,
+        RomExtensionFilter extensionFilter,
         ScanAccumulator result,
         CancellationToken cancellationToken)
     {
@@ -309,7 +323,8 @@ public sealed class ScanService : IScanService
             entries = await ArchiveScanner.ScanArchiveAsync(
                 absolutePath,
                 cancellationToken,
-                (size, _) => hashingOptions.ShouldHashArchiveInnerEntry(size));
+                (size, _) => hashingOptions.ShouldHashArchiveInnerEntry(size),
+                extensionFilter);
         }
         catch
         {

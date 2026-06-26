@@ -13,10 +13,12 @@ public static class ArchiveScanner
     public static async Task<IReadOnlyList<ArchiveEntryScanResult>> ScanArchiveAsync(
         string archivePath,
         CancellationToken cancellationToken,
-        Func<long, string, bool>? shouldHash = null)
+        Func<long, string, bool>? shouldHash = null,
+        RomExtensionFilter? extensionFilter = null)
     {
         var results = new List<ArchiveEntryScanResult>();
         shouldHash ??= static (_, _) => true;
+        extensionFilter ??= RomExtensionFilter.Default;
 
         using var archive = ArchiveFactory.OpenArchive(archivePath);
         foreach (var entry in archive.Entries)
@@ -35,7 +37,7 @@ public static class ArchiveScanner
             }
 
             var innerPath = key.Replace('\\', '/');
-            if (!RomExtensionFilter.ShouldScanArchiveEntry(innerPath))
+            if (!extensionFilter.ShouldScanArchiveEntry(innerPath))
             {
                 continue;
             }

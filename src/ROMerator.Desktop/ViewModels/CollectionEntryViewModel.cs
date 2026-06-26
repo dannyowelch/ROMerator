@@ -1,3 +1,4 @@
+using System.IO;
 using ROMerator.Core.Collection;
 using ROMerator.Data.Enums;
 
@@ -107,7 +108,15 @@ public sealed class CollectionEntryViewModel
             ContainerType.SevenZip => entry.ArchiveEntryCount > 0
                 ? $"7z ({entry.ArchiveEntryCount} inner)"
                 : "7z",
-            _ => "Loose"
+            _ => FormatStandaloneFileType(entry.Filename)
         };
+    }
+
+    private static string FormatStandaloneFileType(string filename)
+    {
+        var extension = Path.GetExtension(filename);
+        return string.IsNullOrEmpty(extension)
+            ? "Unknown"
+            : extension.TrimStart('.').ToUpperInvariant();
     }
 }

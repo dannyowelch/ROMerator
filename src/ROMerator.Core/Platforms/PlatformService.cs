@@ -19,6 +19,7 @@ public sealed class PlatformService
     public void EnsureDefaultPlatformsSeeded()
     {
         _platformSeeder.SeedIfEmpty(DefaultPlatforms.Platforms);
+        _platformSeeder.SeedMissing(DefaultPlatforms.Platforms);
     }
 
     public IReadOnlyList<Platform> GetAllPlatforms() => _platformRepository.GetAll();
@@ -51,7 +52,8 @@ public sealed class PlatformService
         string name,
         string slug,
         string? curatedMasterPath,
-        string? archiveMasterPath)
+        string? archiveMasterPath,
+        IReadOnlyList<string>? scanExtensions = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -76,6 +78,20 @@ public sealed class PlatformService
         existing.Slug = normalizedSlug;
         existing.CuratedMasterPath = NormalizePath(curatedMasterPath);
         existing.ArchiveMasterPath = NormalizePath(archiveMasterPath);
+
+        if (scanExtensions is not null)
+        {
+            var normalizedExtensions = PlatformSettingsService.NormalizeExtensions(scanExtensions);
+            if (normalizedExtensions.Count == 0)
+            {
+                throw new ArgumentException("At least one scan extension is required.", nameof(scanExtensions));
+            }
+
+            existing.SettingsJson = PlatformSettingsService.SerializeSettings(new PlatformSettings
+            {
+                ScanExtensions = normalizedExtensions.ToList()
+            });
+        }
 
         _platformRepository.Update(existing);
         return existing;

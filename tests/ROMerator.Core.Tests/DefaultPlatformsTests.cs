@@ -5,9 +5,9 @@ namespace ROMerator.Core.Tests;
 public class DefaultPlatformsTests
 {
     [Theory]
-    [InlineData("Nintendo NES", "nes")]
+    [InlineData("Nintendo Entertainment System", "nes")]
     [InlineData("NEC TurboGrafx-CD", "tg-cd")]
-    [InlineData("Phillips CD-i", "cdimono1")]
+    [InlineData("Philips CD-i", "cdimono1")]
     [InlineData("Nintendo 3DS", "n3ds")]
     [InlineData("Sega Genesis", "genesis")]
     public void Platforms_use_es_de_folder_names(string name, string expectedSlug)

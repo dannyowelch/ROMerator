@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Schema\initial.sql" />
+    <EmbeddedResource Include="Seeding\esde_systems.json" />
   </ItemGroup>
 
 </Project>

@@ -244,9 +244,9 @@ public class ScanServiceTests
         Directory.CreateDirectory(workspace);
 
         var chdPath = Path.Combine(workspace, "disc.chd");
-        var nesPath = Path.Combine(workspace, "game.nes");
+        var cuePath = Path.Combine(workspace, "game.cue");
         await File.WriteAllBytesAsync(chdPath, [0x01, 0x02]);
-        await File.WriteAllBytesAsync(nesPath, [0x4E, 0x45, 0x53, 0x1A]);
+        await File.WriteAllTextAsync(cuePath, "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n");
 
         try
         {
@@ -260,13 +260,13 @@ public class ScanServiceTests
             var chdFile = context.GameFileRepository.GetByRelativePath(
                 collection.Id,
                 CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(chdPath)));
-            var nesFile = context.GameFileRepository.GetByRelativePath(
+            var cueFile = context.GameFileRepository.GetByRelativePath(
                 collection.Id,
-                CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(nesPath)));
+                CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(cuePath)));
             Assert.NotNull(chdFile);
-            Assert.NotNull(nesFile);
+            Assert.NotNull(cueFile);
             Assert.Null(chdFile.Sha1);
-            Assert.NotNull(nesFile.Sha1);
+            Assert.NotNull(cueFile.Sha1);
         }
         finally
         {

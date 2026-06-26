@@ -12,10 +12,31 @@ public sealed class PlatformSeeder(IPlatformRepository platformRepository)
             return;
         }
 
-        var usedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        InsertMissingPlatforms(platforms, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+    }
+
+    public void SeedMissing(IReadOnlyList<DefaultPlatform> platforms)
+    {
+        var existingSlugs = platformRepository.GetAll()
+            .Select(platform => platform.Slug)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        InsertMissingPlatforms(platforms, existingSlugs);
+    }
+
+    private void InsertMissingPlatforms(
+        IReadOnlyList<DefaultPlatform> platforms,
+        ISet<string> existingSlugs)
+    {
+        var usedSlugs = new HashSet<string>(existingSlugs, StringComparer.OrdinalIgnoreCase);
 
         foreach (var platform in platforms)
         {
+            if (existingSlugs.Contains(platform.EsDeFolderName))
+            {
+                continue;
+            }
+
             var slug = CreateUniqueSlug(platform.EsDeFolderName, usedSlugs);
             usedSlugs.Add(slug);
 

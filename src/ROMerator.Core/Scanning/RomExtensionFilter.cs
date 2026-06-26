@@ -1,26 +1,30 @@
+using ROMerator.Core.Options;
+
+using ROMerator.Data.Seeding;
+
 namespace ROMerator.Core.Scanning;
 
-public static class RomExtensionFilter
+public sealed class RomExtensionFilter
 {
-    private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public static IReadOnlyList<string> DefaultRomExtensionNames => EsDeSystemCatalog.FallbackScanExtensions;
+
+    public static IReadOnlyList<string> DefaultArchiveExtensionNames { get; } = ["zip", "7z"];
+
+    public static RomExtensionFilter Default { get; } = new(DefaultRomExtensionNames);
+
+    private readonly HashSet<string> _archiveExtensions;
+    private readonly HashSet<string> _romExtensions;
+
+    public RomExtensionFilter(IEnumerable<string> romExtensions, IEnumerable<string>? archiveExtensions = null)
     {
-        ".zip",
-        ".7z"
-    };
+        _romExtensions = BuildExtensionSet(romExtensions);
+        _archiveExtensions = BuildExtensionSet(archiveExtensions ?? DefaultArchiveExtensionNames);
+    }
 
-    private static readonly HashSet<string> RomExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".32x", ".3ds", ".a26", ".a52", ".a78", ".bin", ".chd", ".cue", ".gb", ".gba", ".gbc",
-        ".m3u",
-        ".gc", ".gen", ".gg", ".gdi", ".iso", ".lnx", ".md", ".mds", ".n64", ".nds", ".nes",
-        ".ngc", ".ngp", ".pce", ".rom", ".sfc", ".smc", ".smd", ".sms", ".srm", ".vb", ".v64",
-        ".wad", ".wbfs", ".wua", ".z64"
-    };
+    public bool IsArchive(string path) =>
+        _archiveExtensions.Contains(Path.GetExtension(path));
 
-    public static bool IsArchive(string path) =>
-        ArchiveExtensions.Contains(Path.GetExtension(path));
-
-    public static bool ShouldScanFile(string path)
+    public bool ShouldScanFile(string path)
     {
         var fileName = Path.GetFileName(path);
         if (string.IsNullOrEmpty(fileName) || fileName.StartsWith('.'))
@@ -35,10 +39,10 @@ public static class RomExtensionFilter
         }
 
         var extension = Path.GetExtension(path);
-        return ArchiveExtensions.Contains(extension) || RomExtensions.Contains(extension);
+        return _archiveExtensions.Contains(extension) || _romExtensions.Contains(extension);
     }
 
-    public static bool ShouldScanArchiveEntry(string innerPath)
+    public bool ShouldScanArchiveEntry(string innerPath)
     {
         var normalized = innerPath.Replace('\\', '/');
         if (normalized.Split('/').Any(segment => segment.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase)))
@@ -52,7 +56,7 @@ public static class RomExtensionFilter
             return false;
         }
 
-        return RomExtensions.Contains(Path.GetExtension(normalized));
+        return _romExtensions.Contains(Path.GetExtension(normalized));
     }
 
     public static bool ShouldSkipDirectory(string directoryPath)
@@ -61,5 +65,22 @@ public static class RomExtensionFilter
         return name.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase)
             || name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
             || name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static HashSet<string> BuildExtensionSet(IEnumerable<string> extensions)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var extension in extensions)
+        {
+            var normalized = SkipHashExtensionsParser.NormalizeExtension(extension);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                continue;
+            }
+
+            set.Add("." + normalized);
+        }
+
+        return set;
     }
 }

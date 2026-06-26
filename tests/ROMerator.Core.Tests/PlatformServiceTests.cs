@@ -25,10 +25,36 @@ public class PlatformServiceTests
 
             var platforms = service.GetAllPlatforms();
             Assert.Equal(DefaultPlatforms.Platforms.Count, platforms.Count);
-            Assert.Contains(platforms, platform => platform.Name == "Nintendo NES");
+            Assert.Contains(platforms, platform => platform.Name == "Nintendo Entertainment System");
             Assert.Contains(platforms, platform => platform.Slug == "psp");
             Assert.Contains(platforms, platform => platform.Slug == "tg-cd");
             Assert.Contains(platforms, platform => platform.Slug == "cdimono1");
+            Assert.Contains(platforms, platform => platform.Slug == "c64");
+        }
+        finally
+        {
+            CleanupDatabase(databasePath);
+        }
+    }
+
+    [Fact]
+    public void EnsureDefaultPlatformsSeeded_adds_missing_catalog_platforms()
+    {
+        var databasePath = CreateTempDatabasePath();
+
+        try
+        {
+            var connectionFactory = new SqliteConnectionFactory(databasePath);
+            var repository = new PlatformRepository(connectionFactory);
+            var seeder = new PlatformSeeder(repository);
+            var service = new PlatformService(repository, seeder);
+
+            service.CreatePlatform("Nintendo NES", "nes");
+            service.EnsureDefaultPlatformsSeeded();
+
+            var platforms = service.GetAllPlatforms();
+            Assert.Equal(DefaultPlatforms.Platforms.Count, platforms.Count);
+            Assert.Contains(platforms, platform => platform.Slug == "c64");
         }
         finally
         {
@@ -58,6 +84,38 @@ public class PlatformServiceTests
 
             Assert.Equal(@"D:\Roms\Curated\Test", updated.CuratedMasterPath);
             Assert.Equal(@"D:\Roms\Archive\Test", updated.ArchiveMasterPath);
+        }
+        finally
+        {
+            CleanupDatabase(databasePath);
+        }
+    }
+
+    [Fact]
+    public void UpdatePlatform_persists_scan_extensions()
+    {
+        var databasePath = CreateTempDatabasePath();
+
+        try
+        {
+            var connectionFactory = new SqliteConnectionFactory(databasePath);
+            var repository = new PlatformRepository(connectionFactory);
+            var seeder = new PlatformSeeder(repository);
+            var service = new PlatformService(repository, seeder);
+
+            var created = service.CreatePlatform("GameCube");
+            service.UpdatePlatform(
+                created.Id,
+                created.Name,
+                created.Slug,
+                null,
+                null,
+                ["rvz", "m3u", ".iso"]);
+
+            var reloaded = service.GetPlatform(created.Id)!;
+            var extensions = PlatformSettingsService.GetEffectiveScanExtensions(reloaded);
+
+            Assert.Equal(["iso", "m3u", "rvz"], extensions);
         }
         finally
         {

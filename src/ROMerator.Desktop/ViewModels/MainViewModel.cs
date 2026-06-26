@@ -11,6 +11,7 @@ using ROMerator.Core.RomSets;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Core.Scanning;
 using ROMerator.Data;
+using ROMerator.Data.Entities;
 using ROMerator.Data.Enums;
 using ROMerator.Desktop.Services;
 using ROMerator.Desktop.Views;
@@ -86,6 +87,8 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<CollectionSetMemberViewModel> CollectionSetMembers { get; } = [];
 
+    public ObservableCollection<string> PlatformEditorScanExtensions { get; } = [];
+
     private IReadOnlyList<long> _selectedCollectionFileIds = [];
 
     [ObservableProperty]
@@ -126,6 +129,12 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _platformEditorArchivePath = string.Empty;
+
+    [ObservableProperty]
+    private string? _selectedScanExtension;
+
+    [ObservableProperty]
+    private string _newScanExtensionText = string.Empty;
 
     [ObservableProperty]
     private string _platformCollectionsSummary = string.Empty;
@@ -386,7 +395,23 @@ public partial class MainViewModel : ObservableObject
         DeletePlatformCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnPlatformEditorSlugChanged(string value) => SavePlatformCommand.NotifyCanExecuteChanged();
+    partial void OnPlatformEditorSlugChanged(string value)
+    {
+        SavePlatformCommand.NotifyCanExecuteChanged();
+        if (PlatformEditorId == 0 && !string.IsNullOrWhiteSpace(value))
+        {
+            LoadCatalogScanExtensions(value.Trim());
+        }
+    }
+
+    partial void OnSelectedScanExtensionChanged(string? value)
+    {
+        RemoveScanExtensionCommand.NotifyCanExecuteChanged();
+        if (!string.IsNullOrEmpty(value))
+        {
+            NewScanExtensionText = value;
+        }
+    }
 
     partial void OnCollectionSearchTextChanged(string value) => ApplyLibraryFilters();
 
@@ -471,8 +496,70 @@ public partial class MainViewModel : ObservableObject
         PlatformEditorCuratedPath = string.Empty;
         PlatformEditorArchivePath = string.Empty;
         PlatformCollectionsSummary = string.Empty;
+        LoadCatalogScanExtensions(string.Empty);
         ClearLibrary();
         StatusMessage = "Enter details for the new platform";
+    }
+
+    [RelayCommand]
+    private void AddScanExtension()
+    {
+        var normalized = SkipHashExtensionsParser.NormalizeExtension(NewScanExtensionText);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            MessageBox.Show(
+                "Enter a valid extension without a dot.",
+                "Scan Extensions",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (PlatformEditorScanExtensions.Any(extension =>
+                extension.Equals(normalized, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(
+                $".{normalized} is already in the scan extension list.",
+                "Scan Extensions",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        PlatformEditorScanExtensions.Add(normalized);
+        NewScanExtensionText = string.Empty;
+        SelectedScanExtension = null;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRemoveScanExtension))]
+    private void RemoveScanExtension()
+    {
+        if (string.IsNullOrEmpty(SelectedScanExtension))
+        {
+            return;
+        }
+
+        PlatformEditorScanExtensions.Remove(SelectedScanExtension);
+        SelectedScanExtension = null;
+        NewScanExtensionText = string.Empty;
+    }
+
+    private bool CanRemoveScanExtension() => !string.IsNullOrEmpty(SelectedScanExtension);
+
+    [RelayCommand]
+    private void ResetScanExtensions()
+    {
+        if (PlatformEditorId != 0)
+        {
+            var platform = _platformService.GetPlatform(PlatformEditorId);
+            if (platform is not null)
+            {
+                LoadCatalogScanExtensions(platform.Slug, ResolveSystemInfoPaths(platform));
+                return;
+            }
+        }
+
+        LoadCatalogScanExtensions(PlatformEditorSlug);
     }
 
     [RelayCommand(CanExecute = nameof(CanSavePlatform))]
@@ -480,6 +567,17 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
+            var scanExtensions = PlatformEditorScanExtensions.ToList();
+            if (scanExtensions.Count == 0)
+            {
+                MessageBox.Show(
+                    "Add at least one scan extension.",
+                    "Scan Extensions",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
             if (PlatformEditorId == 0)
             {
                 var created = _platformService.CreatePlatform(PlatformEditorName, PlatformEditorSlug);
@@ -489,7 +587,8 @@ public partial class MainViewModel : ObservableObject
                     PlatformEditorName,
                     PlatformEditorSlug,
                     PlatformEditorCuratedPath,
-                    PlatformEditorArchivePath);
+                    PlatformEditorArchivePath,
+                    scanExtensions);
                 StatusMessage = $"Created platform '{created.Name}'";
             }
             else
@@ -499,7 +598,8 @@ public partial class MainViewModel : ObservableObject
                     PlatformEditorName,
                     PlatformEditorSlug,
                     PlatformEditorCuratedPath,
-                    PlatformEditorArchivePath);
+                    PlatformEditorArchivePath,
+                    scanExtensions);
                 StatusMessage = $"Saved platform '{PlatformEditorName}'";
             }
 
@@ -1111,6 +1211,7 @@ public partial class MainViewModel : ObservableObject
         PlatformEditorSlug = platform.Slug;
         PlatformEditorCuratedPath = platform.CuratedMasterPath ?? string.Empty;
         PlatformEditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
+        LoadPlatformScanExtensions(platform);
         _suppressSlugUpdate = false;
 
         var collectionNames = _collectionService.GetFoldersForPlatform(platformId)
@@ -1730,7 +1831,62 @@ public partial class MainViewModel : ObservableObject
         PlatformEditorCuratedPath = string.Empty;
         PlatformEditorArchivePath = string.Empty;
         PlatformCollectionsSummary = string.Empty;
+        PlatformEditorScanExtensions.Clear();
+        SelectedScanExtension = null;
+        NewScanExtensionText = string.Empty;
         ClearLibrary();
+    }
+
+    private void LoadPlatformScanExtensions(Platform platform)
+    {
+        PlatformEditorScanExtensions.Clear();
+        foreach (var extension in PlatformSettingsService.GetEffectiveScanExtensions(
+                     platform,
+                     ResolveSystemInfoPaths(platform)))
+        {
+            PlatformEditorScanExtensions.Add(extension);
+        }
+
+        SelectedScanExtension = null;
+        NewScanExtensionText = string.Empty;
+    }
+
+    private void LoadCatalogScanExtensions(
+        string platformSlug,
+        IReadOnlyList<string>? systemInfoFilePaths = null)
+    {
+        PlatformEditorScanExtensions.Clear();
+        foreach (var extension in PlatformSettingsService.GetDefaultScanExtensions(
+                     platformSlug,
+                     systemInfoFilePaths))
+        {
+            PlatformEditorScanExtensions.Add(extension);
+        }
+
+        SelectedScanExtension = null;
+        NewScanExtensionText = string.Empty;
+    }
+
+    private IReadOnlyList<string> ResolveSystemInfoPaths(Platform platform)
+    {
+        var paths = new List<string>();
+        foreach (var folder in _collectionService.GetFoldersForPlatform(platform.Id))
+        {
+            var collection = _collectionService.GetCollection(folder.CollectionId);
+            if (collection is null)
+            {
+                continue;
+            }
+
+            var folderPath = _collectionService.ResolvePlatformFolderAbsolutePath(collection, folder);
+            var systemInfoPath = Path.Combine(folderPath, "systeminfo.txt");
+            if (File.Exists(systemInfoPath))
+            {
+                paths.Add(systemInfoPath);
+            }
+        }
+
+        return paths;
     }
 
     private void ClearCollectionEditor()

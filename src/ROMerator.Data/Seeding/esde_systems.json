@@ -1,0 +1,2256 @@
+﻿[
+    {
+        "slug":  "3do",
+        "name":  "3DO Interactive Multiplayer",
+        "scanExtensions":  [
+                               "bin",
+                               "chd",
+                               "cue",
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "adam",
+        "name":  "Coleco Adam",
+        "scanExtensions":  [
+                               "1dd",
+                               "bin",
+                               "col",
+                               "cqi",
+                               "cqm",
+                               "d77",
+                               "d88",
+                               "ddp",
+                               "dfi",
+                               "dsk",
+                               "hfe",
+                               "imd",
+                               "mfi",
+                               "mfm",
+                               "rom",
+                               "td0",
+                               "wav"
+                           ]
+    },
+    {
+        "slug":  "ags",
+        "name":  "Adventure Game Studio Game Engine",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "amiga",
+        "name":  "Commodore Amiga",
+        "scanExtensions":  [
+                               "adf",
+                               "adz",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "dms",
+                               "fdi",
+                               "hdf",
+                               "hdz",
+                               "ipf",
+                               "iso",
+                               "lha",
+                               "m3u",
+                               "mds",
+                               "nrg",
+                               "rp9",
+                               "uae"
+                           ]
+    },
+    {
+        "slug":  "amiga1200",
+        "name":  "Commodore Amiga 1200",
+        "scanExtensions":  [
+                               "adf",
+                               "adz",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "dms",
+                               "fdi",
+                               "hdf",
+                               "hdz",
+                               "ipf",
+                               "iso",
+                               "lha",
+                               "m3u",
+                               "mds",
+                               "nrg",
+                               "rp9",
+                               "uae"
+                           ]
+    },
+    {
+        "slug":  "amiga600",
+        "name":  "Commodore Amiga 600",
+        "scanExtensions":  [
+                               "adf",
+                               "adz",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "dms",
+                               "fdi",
+                               "hdf",
+                               "hdz",
+                               "ipf",
+                               "iso",
+                               "lha",
+                               "m3u",
+                               "mds",
+                               "nrg",
+                               "rp9",
+                               "uae"
+                           ]
+    },
+    {
+        "slug":  "amstradcpc",
+        "name":  "Amstrad CPC",
+        "scanExtensions":  [
+                               "cdt",
+                               "cpr",
+                               "dsk",
+                               "kcr",
+                               "m3u",
+                               "sna",
+                               "tap",
+                               "tar",
+                               "voc"
+                           ]
+    },
+    {
+        "slug":  "android",
+        "name":  "Google Android",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "androidapps",
+        "name":  "Android Apps",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "androidgames",
+        "name":  "Android Games",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "apple2",
+        "name":  "Apple II",
+        "scanExtensions":  [
+                               "do",
+                               "dsk",
+                               "nib",
+                               "po"
+                           ]
+    },
+    {
+        "slug":  "apple2gs",
+        "name":  "Apple IIGS",
+        "scanExtensions":  [
+                               "2mg"
+                           ]
+    },
+    {
+        "slug":  "arcade",
+        "name":  "Arcade",
+        "scanExtensions":  [
+                               "cmd",
+                               "desktop",
+                               "neo",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "arcadia",
+        "name":  "Emerson Arcadia 2001",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "archimedes",
+        "name":  "Acorn Archimedes",
+        "scanExtensions":  [
+                               "1dd",
+                               "360",
+                               "adf",
+                               "adl",
+                               "adm",
+                               "ads",
+                               "apd",
+                               "bbc",
+                               "chd",
+                               "cqi",
+                               "cqm",
+                               "d77",
+                               "d88",
+                               "dfi",
+                               "dsd",
+                               "dsk",
+                               "hfe",
+                               "ima",
+                               "imd",
+                               "img",
+                               "ipf",
+                               "jfd",
+                               "mfi",
+                               "mfm",
+                               "msa",
+                               "ssd",
+                               "st",
+                               "td0",
+                               "ufi"
+                           ]
+    },
+    {
+        "slug":  "arduboy",
+        "name":  "Arduboy Miniature Game System",
+        "scanExtensions":  [
+                               "arduboy",
+                               "hex"
+                           ]
+    },
+    {
+        "slug":  "astrocde",
+        "name":  "Bally Astrocade",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "atari2600",
+        "name":  "Atari 2600",
+        "scanExtensions":  [
+                               "a26",
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "atari5200",
+        "name":  "Atari 5200",
+        "scanExtensions":  [
+                               "a52",
+                               "atr",
+                               "atx",
+                               "bin",
+                               "car",
+                               "cas",
+                               "cdm",
+                               "com",
+                               "rom",
+                               "xex",
+                               "xfd"
+                           ]
+    },
+    {
+        "slug":  "atari7800",
+        "name":  "Atari 7800 ProSystem",
+        "scanExtensions":  [
+                               "a78",
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "atari800",
+        "name":  "Atari 800",
+        "scanExtensions":  [
+                               "a52",
+                               "atr",
+                               "atx",
+                               "bin",
+                               "car",
+                               "cas",
+                               "cdm",
+                               "com",
+                               "rom",
+                               "xex",
+                               "xfd"
+                           ]
+    },
+    {
+        "slug":  "atarijaguar",
+        "name":  "Atari Jaguar",
+        "scanExtensions":  [
+                               "abs",
+                               "bin",
+                               "cdi",
+                               "cof",
+                               "cue",
+                               "j64",
+                               "jag",
+                               "prg",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "atarijaguarcd",
+        "name":  "Atari Jaguar CD",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "atarist",
+        "name":  "Atari ST",
+        "scanExtensions":  [
+                               "dim",
+                               "ipf",
+                               "m3u",
+                               "msa",
+                               "st",
+                               "stx"
+                           ]
+    },
+    {
+        "slug":  "atarixe",
+        "name":  "Atari XE",
+        "scanExtensions":  [
+                               "a52",
+                               "atr",
+                               "atx",
+                               "bin",
+                               "car",
+                               "cas",
+                               "cdm",
+                               "com",
+                               "rom",
+                               "xex",
+                               "xfd"
+                           ]
+    },
+    {
+        "slug":  "atomiswave",
+        "name":  "Sammy Corporation Atomiswave",
+        "scanExtensions":  [
+                               "bin",
+                               "dat",
+                               "elf",
+                               "lst"
+                           ]
+    },
+    {
+        "slug":  "bbcmicro",
+        "name":  "Acorn Computers BBC Micro",
+        "scanExtensions":  [
+                               "dsd",
+                               "img",
+                               "ssd"
+                           ]
+    },
+    {
+        "slug":  "c64",
+        "name":  "Commodore 64",
+        "scanExtensions":  [
+                               "bin",
+                               "cmd",
+                               "crt",
+                               "d2m",
+                               "d4m",
+                               "d64",
+                               "d6z",
+                               "d71",
+                               "d7z",
+                               "d80",
+                               "d81",
+                               "d82",
+                               "d8z",
+                               "g41",
+                               "g4z",
+                               "g64",
+                               "g6z",
+                               "gz",
+                               "lnx",
+                               "m3u",
+                               "nbz",
+                               "nib",
+                               "p00",
+                               "prg",
+                               "t64",
+                               "tap",
+                               "vfl",
+                               "vsf",
+                               "x64",
+                               "x6z"
+                           ]
+    },
+    {
+        "slug":  "cdimono1",
+        "name":  "Philips CD-i",
+        "scanExtensions":  [
+                               "chd",
+                               "cue",
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "cdtv",
+        "name":  "Commodore CDTV",
+        "scanExtensions":  [
+                               "adf",
+                               "adz",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "dms",
+                               "fdi",
+                               "hdf",
+                               "hdz",
+                               "ipf",
+                               "iso",
+                               "lha",
+                               "m3u",
+                               "mds",
+                               "nrg",
+                               "rp9",
+                               "uae"
+                           ]
+    },
+    {
+        "slug":  "chailove",
+        "name":  "ChaiLove Game Engine",
+        "scanExtensions":  [
+                               "chai",
+                               "chailove"
+                           ]
+    },
+    {
+        "slug":  "channelf",
+        "name":  "Fairchild Channel F",
+        "scanExtensions":  [
+                               "bin",
+                               "chf"
+                           ]
+    },
+    {
+        "slug":  "coco",
+        "name":  "Tandy Color Computer",
+        "scanExtensions":  [
+                               "cas",
+                               "ccc",
+                               "dsk",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "colecovision",
+        "name":  "Coleco ColecoVision",
+        "scanExtensions":  [
+                               "bin",
+                               "cas",
+                               "col",
+                               "cv",
+                               "dsk",
+                               "m3u",
+                               "mx1",
+                               "mx2",
+                               "ri",
+                               "rom",
+                               "sc",
+                               "sg"
+                           ]
+    },
+    {
+        "slug":  "consolearcade",
+        "name":  "Console Arcade Systems",
+        "scanExtensions":  [
+                               "arcadedef",
+                               "desktop",
+                               "iso",
+                               "ps3",
+                               "sh",
+                               "xbe"
+                           ]
+    },
+    {
+        "slug":  "cps",
+        "name":  "Capcom Play System",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "cps1",
+        "name":  "Capcom Play System I",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "cps2",
+        "name":  "Capcom Play System II",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "cps3",
+        "name":  "Capcom Play System III",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "crvision",
+        "name":  "VTech CreatiVision",
+        "scanExtensions":  [
+                               "bin",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "daphne",
+        "name":  "Daphne Arcade LaserDisc Emulator",
+        "scanExtensions":  [
+                               "daphne",
+                               "dirksimple",
+                               "mmi",
+                               "ogv",
+                               "singe"
+                           ]
+    },
+    {
+        "slug":  "desktop",
+        "name":  "Desktop Applications",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "doom",
+        "name":  "Doom",
+        "scanExtensions":  [
+                               "desktop",
+                               "ipk3",
+                               "iwad",
+                               "pk3",
+                               "pk4",
+                               "pwad",
+                               "sh",
+                               "wad"
+                           ]
+    },
+    {
+        "slug":  "dos",
+        "name":  "DOS (PC)",
+        "scanExtensions":  [
+                               "bat",
+                               "com",
+                               "conf",
+                               "cue",
+                               "dosz",
+                               "exe",
+                               "img",
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "dragon32",
+        "name":  "Dragon Data Dragon 32",
+        "scanExtensions":  [
+                               "cas",
+                               "ccc",
+                               "dsk",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "dreamcast",
+        "name":  "Sega Dreamcast",
+        "scanExtensions":  [
+                               "cdi",
+                               "chd",
+                               "cue",
+                               "dat",
+                               "elf",
+                               "gdi",
+                               "iso",
+                               "lst",
+                               "m3u"
+                           ]
+    },
+    {
+        "slug":  "easyrpg",
+        "name":  "EasyRPG Game Engine",
+        "scanExtensions":  [
+                               "easyrpg"
+                           ]
+    },
+    {
+        "slug":  "electron",
+        "name":  "Acorn Electron",
+        "scanExtensions":  [
+                               "1dd",
+                               "adf",
+                               "adl",
+                               "adm",
+                               "ads",
+                               "bbc",
+                               "bin",
+                               "cqi",
+                               "cqm",
+                               "csw",
+                               "d77",
+                               "d88",
+                               "dfi",
+                               "dsd",
+                               "dsk",
+                               "hfe",
+                               "imd",
+                               "img",
+                               "mfi",
+                               "mfm",
+                               "rom",
+                               "ssd",
+                               "td0",
+                               "uef",
+                               "wav"
+                           ]
+    },
+    {
+        "slug":  "emulators",
+        "name":  "Emulators",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "famicom",
+        "name":  "Nintendo Family Computer",
+        "scanExtensions":  [
+                               "fds",
+                               "nes",
+                               "unf",
+                               "unif"
+                           ]
+    },
+    {
+        "slug":  "fba",
+        "name":  "FinalBurn Alpha",
+        "scanExtensions":  [
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "fbneo",
+        "name":  "FinalBurn Neo",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "fds",
+        "name":  "Nintendo Famicom Disk System",
+        "scanExtensions":  [
+                               "fds",
+                               "nes",
+                               "unf",
+                               "unif"
+                           ]
+    },
+    {
+        "slug":  "flash",
+        "name":  "Adobe Flash",
+        "scanExtensions":  [
+                               "ruf",
+                               "swf"
+                           ]
+    },
+    {
+        "slug":  "fm7",
+        "name":  "Fujitsu FM-7",
+        "scanExtensions":  [
+                               "1dd",
+                               "cqi",
+                               "cqm",
+                               "d77",
+                               "d88",
+                               "dfi",
+                               "dsk",
+                               "hfe",
+                               "imd",
+                               "mfi",
+                               "mfm",
+                               "t77",
+                               "td0",
+                               "wav"
+                           ]
+    },
+    {
+        "slug":  "fmtowns",
+        "name":  "Fujitsu FM Towns",
+        "scanExtensions":  [
+                               "cdr",
+                               "chd",
+                               "cue",
+                               "gdi",
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "fpinball",
+        "name":  "Future Pinball",
+        "scanExtensions":  [
+                               "fpt"
+                           ]
+    },
+    {
+        "slug":  "gamate",
+        "name":  "Bit Corporation Gamate",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "gameandwatch",
+        "name":  "Nintendo Game and Watch",
+        "scanExtensions":  [
+                               "mgw"
+                           ]
+    },
+    {
+        "slug":  "gamecom",
+        "name":  "Tiger Electronics Game.com",
+        "scanExtensions":  [
+                               "tgc"
+                           ]
+    },
+    {
+        "slug":  "gb",
+        "name":  "Nintendo Game Boy",
+        "scanExtensions":  [
+                               "bs",
+                               "cgb",
+                               "dmg",
+                               "gb",
+                               "gbc",
+                               "sfc",
+                               "sgb",
+                               "smc"
+                           ]
+    },
+    {
+        "slug":  "gba",
+        "name":  "Nintendo Game Boy Advance",
+        "scanExtensions":  [
+                               "agb",
+                               "bin",
+                               "cgb",
+                               "dmg",
+                               "gb",
+                               "gba",
+                               "gbc",
+                               "sgb"
+                           ]
+    },
+    {
+        "slug":  "gbc",
+        "name":  "Nintendo Game Boy Color",
+        "scanExtensions":  [
+                               "bs",
+                               "cgb",
+                               "dmg",
+                               "gb",
+                               "gbc",
+                               "sfc",
+                               "sgb",
+                               "smc"
+                           ]
+    },
+    {
+        "slug":  "gc",
+        "name":  "Nintendo GameCube",
+        "scanExtensions":  [
+                               "ciso",
+                               "dff",
+                               "dol",
+                               "elf",
+                               "gcm",
+                               "gcz",
+                               "iso",
+                               "json",
+                               "m3u",
+                               "rvz",
+                               "tgc",
+                               "wad",
+                               "wbfs",
+                               "wia"
+                           ]
+    },
+    {
+        "slug":  "genesis",
+        "name":  "Sega Genesis",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "gmaster",
+        "name":  "Hartung Game Master",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "gx4000",
+        "name":  "Amstrad GX4000",
+        "scanExtensions":  [
+                               "bin",
+                               "cdt",
+                               "cpr",
+                               "dsk",
+                               "kcr",
+                               "m3u",
+                               "sna",
+                               "tap",
+                               "tar",
+                               "voc"
+                           ]
+    },
+    {
+        "slug":  "intellivision",
+        "name":  "Mattel Electronics Intellivision",
+        "scanExtensions":  [
+                               "bin",
+                               "int",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "kodi",
+        "name":  "Kodi Home Theatre Software",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "laserdisc",
+        "name":  "LaserDisc Games",
+        "scanExtensions":  [
+                               "daphne",
+                               "dirksimple",
+                               "mmi",
+                               "ogv",
+                               "singe"
+                           ]
+    },
+    {
+        "slug":  "lcdgames",
+        "name":  "LCD Handheld Games",
+        "scanExtensions":  [
+                               "mgw"
+                           ]
+    },
+    {
+        "slug":  "lowresnx",
+        "name":  "LowRes NX Fantasy Console",
+        "scanExtensions":  [
+                               "nx"
+                           ]
+    },
+    {
+        "slug":  "lutris",
+        "name":  "Lutris Open Gaming Platform",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "lutro",
+        "name":  "Lutro Game Engine",
+        "scanExtensions":  [
+                               "lua",
+                               "lutro"
+                           ]
+    },
+    {
+        "slug":  "mame",
+        "name":  "Multiple Arcade Machine Emulator",
+        "scanExtensions":  [
+                               "cmd",
+                               "desktop",
+                               "neo",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "mame-advmame",
+        "name":  "AdvanceMAME",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "mark3",
+        "name":  "Sega Mark III",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "col",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "rom",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "mastersystem",
+        "name":  "Sega Master System",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "col",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "rom",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "megacd",
+        "name":  "Sega Mega-CD",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "megacdjp",
+        "name":  "Sega Mega-CD",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "megadrive",
+        "name":  "Sega Mega Drive",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "megadrivejp",
+        "name":  "Sega Mega Drive",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "megaduck",
+        "name":  "Creatronic Mega Duck",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "mess",
+        "name":  "Multi Emulator Super System",
+        "scanExtensions":  [
+                               "chd"
+                           ]
+    },
+    {
+        "slug":  "model2",
+        "name":  "Sega Model 2",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "model3",
+        "name":  "Sega Model 3",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "moto",
+        "name":  "Thomson MO/TO Series",
+        "scanExtensions":  [
+                               "fd",
+                               "k7",
+                               "m5",
+                               "m7",
+                               "rom",
+                               "sap"
+                           ]
+    },
+    {
+        "slug":  "msx",
+        "name":  "MSX",
+        "scanExtensions":  [
+                               "cas",
+                               "col",
+                               "di1",
+                               "di2",
+                               "dmk",
+                               "dsk",
+                               "fd1",
+                               "fd2",
+                               "m3u",
+                               "mx1",
+                               "mx2",
+                               "ogv",
+                               "ri",
+                               "rom",
+                               "sc",
+                               "sg",
+                               "wav",
+                               "xsa"
+                           ]
+    },
+    {
+        "slug":  "msx1",
+        "name":  "MSX1",
+        "scanExtensions":  [
+                               "cas",
+                               "col",
+                               "di1",
+                               "di2",
+                               "dmk",
+                               "dsk",
+                               "fd1",
+                               "fd2",
+                               "m3u",
+                               "mx1",
+                               "mx2",
+                               "ogv",
+                               "ri",
+                               "rom",
+                               "sc",
+                               "sg",
+                               "wav",
+                               "xsa"
+                           ]
+    },
+    {
+        "slug":  "msxturbor",
+        "name":  "MSX Turbo R",
+        "scanExtensions":  [
+                               "cas",
+                               "col",
+                               "di1",
+                               "di2",
+                               "dmk",
+                               "dsk",
+                               "fd1",
+                               "fd2",
+                               "m3u",
+                               "mx1",
+                               "mx2",
+                               "ogv",
+                               "ri",
+                               "rom",
+                               "sc",
+                               "sg",
+                               "wav",
+                               "xsa"
+                           ]
+    },
+    {
+        "slug":  "mugen",
+        "name":  "M.U.G.E.N Game Engine",
+        "scanExtensions":  [
+                               "mugen"
+                           ]
+    },
+    {
+        "slug":  "multivision",
+        "name":  "Othello Multivision",
+        "scanExtensions":  [
+                               "bin",
+                               "gg",
+                               "rom",
+                               "sg",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "n3ds",
+        "name":  "Nintendo 3DS",
+        "scanExtensions":  [
+                               "3ds",
+                               "3dsx",
+                               "app",
+                               "axf",
+                               "cci",
+                               "cxi",
+                               "elf"
+                           ]
+    },
+    {
+        "slug":  "n64",
+        "name":  "Nintendo 64",
+        "scanExtensions":  [
+                               "bin",
+                               "d64",
+                               "n64",
+                               "ndd",
+                               "u1",
+                               "v64",
+                               "z64"
+                           ]
+    },
+    {
+        "slug":  "n64dd",
+        "name":  "Nintendo 64DD",
+        "scanExtensions":  [
+                               "bin",
+                               "d64",
+                               "n64",
+                               "ndd",
+                               "u1",
+                               "v64",
+                               "z64"
+                           ]
+    },
+    {
+        "slug":  "naomi",
+        "name":  "Sega NAOMI",
+        "scanExtensions":  [
+                               "bin",
+                               "dat",
+                               "elf",
+                               "lst"
+                           ]
+    },
+    {
+        "slug":  "naomi2",
+        "name":  "Sega NAOMI 2",
+        "scanExtensions":  [
+                               "bin",
+                               "dat",
+                               "elf",
+                               "lst"
+                           ]
+    },
+    {
+        "slug":  "naomigd",
+        "name":  "Sega NAOMI GD-ROM",
+        "scanExtensions":  [
+                               "bin",
+                               "dat",
+                               "elf",
+                               "lst"
+                           ]
+    },
+    {
+        "slug":  "nds",
+        "name":  "Nintendo DS",
+        "scanExtensions":  [
+                               "app",
+                               "bin",
+                               "nds"
+                           ]
+    },
+    {
+        "slug":  "neogeo",
+        "name":  "SNK Neo Geo",
+        "scanExtensions":  [
+                               "neo"
+                           ]
+    },
+    {
+        "slug":  "neogeocd",
+        "name":  "SNK Neo Geo CD",
+        "scanExtensions":  [
+                               "chd",
+                               "cue"
+                           ]
+    },
+    {
+        "slug":  "neogeocdjp",
+        "name":  "SNK Neo Geo CD",
+        "scanExtensions":  [
+                               "chd",
+                               "cue"
+                           ]
+    },
+    {
+        "slug":  "nes",
+        "name":  "Nintendo Entertainment System",
+        "scanExtensions":  [
+                               "fds",
+                               "nes",
+                               "unf",
+                               "unif"
+                           ]
+    },
+    {
+        "slug":  "ngage",
+        "name":  "Nokia N-Gage",
+        "scanExtensions":  [
+                               "ngage"
+                           ]
+    },
+    {
+        "slug":  "ngp",
+        "name":  "SNK Neo Geo Pocket",
+        "scanExtensions":  [
+                               "ngc",
+                               "ngp",
+                               "ngpc",
+                               "npc"
+                           ]
+    },
+    {
+        "slug":  "odyssey2",
+        "name":  "Magnavox Odyssey 2",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "openbor",
+        "name":  "OpenBOR Game Engine",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "oric",
+        "name":  "Tangerine Computer Systems Oric",
+        "scanExtensions":  [
+                               "dsk",
+                               "ort",
+                               "tap",
+                               "wav"
+                           ]
+    },
+    {
+        "slug":  "palm",
+        "name":  "Palm OS",
+        "scanExtensions":  [
+                               "img",
+                               "pqa",
+                               "prc"
+                           ]
+    },
+    {
+        "slug":  "pc",
+        "name":  "IBM PC",
+        "scanExtensions":  [
+                               "bat",
+                               "com",
+                               "conf",
+                               "cue",
+                               "dosz",
+                               "exe",
+                               "img",
+                               "iso"
+                           ]
+    },
+    {
+        "slug":  "pc88",
+        "name":  "NEC PC-8800 Series",
+        "scanExtensions":  [
+                               "88d",
+                               "cmt",
+                               "d88",
+                               "m3u",
+                               "t88",
+                               "u88"
+                           ]
+    },
+    {
+        "slug":  "pc98",
+        "name":  "NEC PC-9800 Series",
+        "scanExtensions":  [
+                               "2hd",
+                               "88d",
+                               "98d",
+                               "cmd",
+                               "d88",
+                               "d98",
+                               "dup",
+                               "fdd",
+                               "fdi",
+                               "hdd",
+                               "hdi",
+                               "hdm",
+                               "hdn",
+                               "m3u",
+                               "nhd",
+                               "tfd",
+                               "thd",
+                               "xdf"
+                           ]
+    },
+    {
+        "slug":  "pcarcade",
+        "name":  "PC Arcade Systems",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "pcengine",
+        "name":  "NEC PC Engine",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "img",
+                               "iso",
+                               "m3u",
+                               "pce",
+                               "rom",
+                               "sgx",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "pcenginecd",
+        "name":  "NEC PC Engine CD",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "img",
+                               "iso",
+                               "m3u",
+                               "pce",
+                               "sgx",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "pcfx",
+        "name":  "NEC PC-FX",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "m3u",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "pico8",
+        "name":  "PICO-8 Fantasy Console",
+        "scanExtensions":  [
+                               "p8",
+                               "png"
+                           ]
+    },
+    {
+        "slug":  "plus4",
+        "name":  "Commodore Plus/4",
+        "scanExtensions":  [
+                               "bin",
+                               "cmd",
+                               "crt",
+                               "d2m",
+                               "d4m",
+                               "d64",
+                               "d6z",
+                               "d71",
+                               "d7z",
+                               "d80",
+                               "d81",
+                               "d82",
+                               "d8z",
+                               "g41",
+                               "g4z",
+                               "g64",
+                               "g6z",
+                               "gz",
+                               "lnx",
+                               "m3u",
+                               "nbz",
+                               "nib",
+                               "p00",
+                               "prg",
+                               "t64",
+                               "tap",
+                               "vfl",
+                               "vsf",
+                               "x64",
+                               "x6z"
+                           ]
+    },
+    {
+        "slug":  "pokemini",
+        "name":  "Nintendo PokÃ©mon Mini",
+        "scanExtensions":  [
+                               "min"
+                           ]
+    },
+    {
+        "slug":  "ports",
+        "name":  "Ports",
+        "scanExtensions":  [
+                               "desktop",
+                               "exe",
+                               "game",
+                               "phd",
+                               "psx",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "ps2",
+        "name":  "Sony PlayStation 2",
+        "scanExtensions":  [
+                               "bin",
+                               "chd",
+                               "ciso",
+                               "cso",
+                               "dump",
+                               "elf",
+                               "gz",
+                               "img",
+                               "iso",
+                               "isz",
+                               "m3u",
+                               "mdf",
+                               "ngr",
+                               "nrg",
+                               "zso"
+                           ]
+    },
+    {
+        "slug":  "ps3",
+        "name":  "Sony PlayStation 3",
+        "scanExtensions":  [
+                               "desktop",
+                               "iso",
+                               "ps3",
+                               "ps3dir"
+                           ]
+    },
+    {
+        "slug":  "ps4",
+        "name":  "Sony PlayStation 4",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "psp",
+        "name":  "Sony PlayStation Portable",
+        "scanExtensions":  [
+                               "chd",
+                               "cso",
+                               "elf",
+                               "iso",
+                               "pbp",
+                               "prx"
+                           ]
+    },
+    {
+        "slug":  "psvita",
+        "name":  "Sony PlayStation Vita",
+        "scanExtensions":  [
+                               "psvita"
+                           ]
+    },
+    {
+        "slug":  "psx",
+        "name":  "Sony PlayStation",
+        "scanExtensions":  [
+                               "bin",
+                               "cbn",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "ecm",
+                               "exe",
+                               "img",
+                               "iso",
+                               "m3u",
+                               "mdf",
+                               "mds",
+                               "minipsf",
+                               "pbp",
+                               "psexe",
+                               "psf",
+                               "toc",
+                               "z",
+                               "znx"
+                           ]
+    },
+    {
+        "slug":  "pv1000",
+        "name":  "Casio PV-1000",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "quake",
+        "name":  "Quake",
+        "scanExtensions":  [
+                               "desktop",
+                               "pak",
+                               "pk3",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "samcoupe",
+        "name":  "MGT SAM CoupÃ©",
+        "scanExtensions":  [
+                               "dsk",
+                               "mgt",
+                               "sad",
+                               "sbt"
+                           ]
+    },
+    {
+        "slug":  "saturn",
+        "name":  "Sega Saturn",
+        "scanExtensions":  [
+                               "bin",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "iso",
+                               "m3u",
+                               "mds",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "saturnjp",
+        "name":  "Sega Saturn",
+        "scanExtensions":  [
+                               "bin",
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "iso",
+                               "m3u",
+                               "mds",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "scummvm",
+        "name":  "ScummVM Game Engine",
+        "scanExtensions":  [
+                               "scummvm",
+                               "svm"
+                           ]
+    },
+    {
+        "slug":  "scv",
+        "name":  "Epoch Super Cassette Vision",
+        "scanExtensions":  [
+                               "0",
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "sega32x",
+        "name":  "Sega Mega Drive 32X",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "sega32xjp",
+        "name":  "Sega Super 32X",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "sega32xna",
+        "name":  "Sega Genesis 32X",
+        "scanExtensions":  [
+                               "32x",
+                               "68k",
+                               "bin",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "segacd",
+        "name":  "Sega CD",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "sfc",
+        "name":  "Nintendo SFC (Super Famicom)",
+        "scanExtensions":  [
+                               "bin",
+                               "bml",
+                               "bs",
+                               "bsx",
+                               "dx2",
+                               "fig",
+                               "gd3",
+                               "gd7",
+                               "mgd",
+                               "sfc",
+                               "smc",
+                               "st",
+                               "swc"
+                           ]
+    },
+    {
+        "slug":  "sg-1000",
+        "name":  "Sega SG-1000",
+        "scanExtensions":  [
+                               "68k",
+                               "bin",
+                               "bms",
+                               "chd",
+                               "cue",
+                               "gen",
+                               "gg",
+                               "iso",
+                               "m3u",
+                               "md",
+                               "mdx",
+                               "ri",
+                               "rom",
+                               "sg",
+                               "sgd",
+                               "smd",
+                               "sms"
+                           ]
+    },
+    {
+        "slug":  "sgb",
+        "name":  "Nintendo Super Game Boy",
+        "scanExtensions":  [
+                               "gb",
+                               "gbc",
+                               "sgb"
+                           ]
+    },
+    {
+        "slug":  "snes",
+        "name":  "Nintendo SNES (Super Nintendo)",
+        "scanExtensions":  [
+                               "bin",
+                               "bml",
+                               "bs",
+                               "bsx",
+                               "dx2",
+                               "fig",
+                               "gd3",
+                               "gd7",
+                               "mgd",
+                               "sfc",
+                               "smc",
+                               "st",
+                               "swc"
+                           ]
+    },
+    {
+        "slug":  "snesna",
+        "name":  "Nintendo SNES (Super Nintendo)",
+        "scanExtensions":  [
+                               "bin",
+                               "bml",
+                               "bs",
+                               "bsx",
+                               "dx2",
+                               "fig",
+                               "gd3",
+                               "gd7",
+                               "mgd",
+                               "sfc",
+                               "smc",
+                               "st",
+                               "swc"
+                           ]
+    },
+    {
+        "slug":  "solarus",
+        "name":  "Solarus Game Engine",
+        "scanExtensions":  [
+                               "solarus"
+                           ]
+    },
+    {
+        "slug":  "steam",
+        "name":  "Valve Steam",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "stv",
+        "name":  "Sega Titan Video Game System",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "sufami",
+        "name":  "Bandai SuFami Turbo",
+        "scanExtensions":  [
+                               "bml",
+                               "bs",
+                               "fig",
+                               "sfc",
+                               "smc",
+                               "st"
+                           ]
+    },
+    {
+        "slug":  "supergrafx",
+        "name":  "NEC SuperGrafx",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "pce",
+                               "rom",
+                               "sgx"
+                           ]
+    },
+    {
+        "slug":  "supervision",
+        "name":  "Watara Supervision",
+        "scanExtensions":  [
+                               "bin",
+                               "sv"
+                           ]
+    },
+    {
+        "slug":  "supracan",
+        "name":  "Funtech Super A\u0027Can",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "switch",
+        "name":  "Nintendo Switch",
+        "scanExtensions":  [
+                               "nca",
+                               "nro",
+                               "nso",
+                               "nsp",
+                               "xci"
+                           ]
+    },
+    {
+        "slug":  "symbian",
+        "name":  "Symbian",
+        "scanExtensions":  [
+                               "sis",
+                               "sisx",
+                               "symbian"
+                           ]
+    },
+    {
+        "slug":  "tanodragon",
+        "name":  "Tano Dragon",
+        "scanExtensions":  [
+                               "cas",
+                               "ccc",
+                               "dsk",
+                               "rom"
+                           ]
+    },
+    {
+        "slug":  "tg16",
+        "name":  "NEC TurboGrafx-16",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "img",
+                               "iso",
+                               "m3u",
+                               "pce",
+                               "rom",
+                               "sgx",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "tg-cd",
+        "name":  "NEC TurboGrafx-CD",
+        "scanExtensions":  [
+                               "ccd",
+                               "chd",
+                               "cue",
+                               "img",
+                               "iso",
+                               "m3u",
+                               "pce",
+                               "sgx",
+                               "toc"
+                           ]
+    },
+    {
+        "slug":  "ti99",
+        "name":  "Texas Instruments TI-99",
+        "scanExtensions":  [
+                               "rpk"
+                           ]
+    },
+    {
+        "slug":  "tic80",
+        "name":  "TIC-80 Fantasy Computer",
+        "scanExtensions":  [
+                               "png",
+                               "tic"
+                           ]
+    },
+    {
+        "slug":  "to8",
+        "name":  "Thomson TO8",
+        "scanExtensions":  [
+                               "fd",
+                               "k7",
+                               "m5",
+                               "m7",
+                               "rom",
+                               "sap"
+                           ]
+    },
+    {
+        "slug":  "triforce",
+        "name":  "Namco-Sega-Nintendo Triforce",
+        "scanExtensions":  [
+                               "ciso",
+                               "dff",
+                               "dol",
+                               "elf",
+                               "gcm",
+                               "gcz",
+                               "iso",
+                               "json",
+                               "m3u",
+                               "rvz",
+                               "tgc",
+                               "wad",
+                               "wbfs",
+                               "wia"
+                           ]
+    },
+    {
+        "slug":  "trs-80",
+        "name":  "Tandy TRS-80",
+        "scanExtensions":  [
+                               "cmd",
+                               "dsk"
+                           ]
+    },
+    {
+        "slug":  "type-x",
+        "name":  "Taito Type X",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "uzebox",
+        "name":  "Uzebox Open Source Console",
+        "scanExtensions":  [
+                               "uze"
+                           ]
+    },
+    {
+        "slug":  "vic20",
+        "name":  "Commodore VIC-20",
+        "scanExtensions":  [
+                               "bin",
+                               "cmd",
+                               "crt",
+                               "d2m",
+                               "d4m",
+                               "d64",
+                               "d6z",
+                               "d71",
+                               "d7z",
+                               "d80",
+                               "d81",
+                               "d82",
+                               "d8z",
+                               "g41",
+                               "g4z",
+                               "g64",
+                               "g6z",
+                               "gz",
+                               "lnx",
+                               "m3u",
+                               "nbz",
+                               "nib",
+                               "p00",
+                               "prg",
+                               "t64",
+                               "tap",
+                               "vfl",
+                               "vsf",
+                               "x64",
+                               "x6z"
+                           ]
+    },
+    {
+        "slug":  "videopac",
+        "name":  "Philips Videopac G7000",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "vircon32",
+        "name":  "Vircon32 Virtual Console",
+        "scanExtensions":  [
+                               "v32"
+                           ]
+    },
+    {
+        "slug":  "virtualboy",
+        "name":  "Nintendo Virtual Boy",
+        "scanExtensions":  [
+                               "bin",
+                               "vb",
+                               "vboy"
+                           ]
+    },
+    {
+        "slug":  "vpinball",
+        "name":  "Visual Pinball",
+        "scanExtensions":  [
+                               "vpt",
+                               "vpx"
+                           ]
+    },
+    {
+        "slug":  "vsmile",
+        "name":  "VTech V.Smile",
+        "scanExtensions":  [
+                               "bin"
+                           ]
+    },
+    {
+        "slug":  "wasm4",
+        "name":  "WASM-4 Fantasy Console",
+        "scanExtensions":  [
+                               "wasm"
+                           ]
+    },
+    {
+        "slug":  "wii",
+        "name":  "Nintendo Wii",
+        "scanExtensions":  [
+                               "ciso",
+                               "dff",
+                               "dol",
+                               "elf",
+                               "gcm",
+                               "gcz",
+                               "iso",
+                               "json",
+                               "m3u",
+                               "rvz",
+                               "tgc",
+                               "wad",
+                               "wbfs",
+                               "wia"
+                           ]
+    },
+    {
+        "slug":  "wiiu",
+        "name":  "Nintendo Wii U",
+        "scanExtensions":  [
+                               "elf",
+                               "rpx",
+                               "tmd",
+                               "wua",
+                               "wud",
+                               "wuhb",
+                               "wux"
+                           ]
+    },
+    {
+        "slug":  "windows",
+        "name":  "Microsoft Windows",
+        "scanExtensions":  [
+                               "desktop",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "windows3x",
+        "name":  "Microsoft Windows 3.x",
+        "scanExtensions":  [
+                               "bat",
+                               "desktop",
+                               "dosz",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "windows9x",
+        "name":  "Microsoft Windows 9x",
+        "scanExtensions":  [
+                               "bat",
+                               "desktop",
+                               "dosz",
+                               "sh"
+                           ]
+    },
+    {
+        "slug":  "wonderswan",
+        "name":  "Bandai WonderSwan",
+        "scanExtensions":  [
+                               "pc2",
+                               "ws"
+                           ]
+    },
+    {
+        "slug":  "wonderswancolor",
+        "name":  "Bandai WonderSwan Color",
+        "scanExtensions":  [
+                               "pc2",
+                               "ws",
+                               "wsc"
+                           ]
+    },
+    {
+        "slug":  "x1",
+        "name":  "Sharp X1",
+        "scanExtensions":  [
+                               "2d",
+                               "2hd",
+                               "88d",
+                               "cmd",
+                               "d88",
+                               "dup",
+                               "dx1",
+                               "hdm",
+                               "tap",
+                               "tfd",
+                               "xdf"
+                           ]
+    },
+    {
+        "slug":  "x68000",
+        "name":  "Sharp X68000",
+        "scanExtensions":  [
+                               "2hd",
+                               "88d",
+                               "cmd",
+                               "d88",
+                               "dim",
+                               "dup",
+                               "hdf",
+                               "hdm",
+                               "img",
+                               "m3u",
+                               "xdf"
+                           ]
+    },
+    {
+        "slug":  "xbox",
+        "name":  "Microsoft Xbox",
+        "scanExtensions":  [
+                               "iso",
+                               "xiso"
+                           ]
+    },
+    {
+        "slug":  "xbox360",
+        "name":  "Microsoft Xbox 360",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "xboxone",
+        "name":  "Microsoft Xbox One",
+        "scanExtensions":  [
+
+                           ]
+    },
+    {
+        "slug":  "zx81",
+        "name":  "Sinclair ZX81",
+        "scanExtensions":  [
+                               "p",
+                               "tzx"
+                           ]
+    },
+    {
+        "slug":  "zxnext",
+        "name":  "Sinclair ZX Spectrum Next",
+        "scanExtensions":  [
+                               "nex",
+                               "sna"
+                           ]
+    },
+    {
+        "slug":  "zxspectrum",
+        "name":  "Sinclair ZX Spectrum",
+        "scanExtensions":  [
+                               "dsk",
+                               "gz",
+                               "img",
+                               "mgt",
+                               "rzx",
+                               "scl",
+                               "sh",
+                               "sna",
+                               "szx",
+                               "tap",
+                               "trd",
+                               "tzx",
+                               "udi",
+                               "z80"
+                           ]
+    }
+]

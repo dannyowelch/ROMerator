@@ -2,8 +2,12 @@ namespace ROMerator.Core.Scanning;
 
 public static class DirectoryEnumerator
 {
-    public static IEnumerable<string> EnumerateCandidateFiles(string rootDirectory)
+    public static IEnumerable<string> EnumerateCandidateFiles(
+        string rootDirectory,
+        RomExtensionFilter? extensionFilter = null)
     {
+        extensionFilter ??= RomExtensionFilter.Default;
+
         if (!Directory.Exists(rootDirectory))
         {
             yield break;
@@ -54,7 +58,7 @@ public static class DirectoryEnumerator
 
             foreach (var file in files)
             {
-                if (RomExtensionFilter.ShouldScanFile(file))
+                if (extensionFilter.ShouldScanFile(file))
                 {
                     yield return file;
                 }
