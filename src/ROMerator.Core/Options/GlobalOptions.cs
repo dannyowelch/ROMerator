@@ -22,7 +22,8 @@ public sealed class GlobalOptions
     public long LargeFileHashThresholdBytes { get; set; } = DefaultLargeFileHashThresholdBytes;
 
     /// <summary>
-    /// When true (default), SHA-1 hashing is skipped for files whose extension appears in <see cref="SkipHashExtensions"/>.
+    /// When true (default), SHA-1 hashing is skipped for loose files whose extension appears in
+    /// <see cref="SkipHashExtensions"/>. Inner ROM entries in archives are not affected.
     /// </summary>
     public bool SkipHashForExtensions { get; set; } = true;
 
@@ -70,6 +71,9 @@ public sealed class GlobalOptions
 
         return !SkipHashForLargeFiles || sizeBytes <= LargeFileHashThresholdBytes;
     }
+
+    public bool ShouldHashArchiveInnerEntry(long sizeBytes) =>
+        !SkipHashForLargeFiles || sizeBytes <= LargeFileHashThresholdBytes;
 
     public GlobalOptions Clone() => new()
     {

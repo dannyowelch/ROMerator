@@ -49,7 +49,7 @@ public partial class GlobalOptionsViewModel : ObservableObject
 
     public string SkipHashExtensionsHint =>
         SkipHashForExtensions
-            ? "Comma-separated extensions without dots. Matching files will not be hashed during scans."
+            ? "Comma-separated extensions without dots. Matching loose files will not be hashed during scans."
             : "All file extensions will be hashed during scans.";
 
     public string SkipHashForArchiveContainersHint =>

@@ -91,6 +91,23 @@ public class GlobalOptionsServiceTests
         Assert.Equal(expected, options.ShouldHash(fileSizeBytes, extension, skipExtensions));
     }
 
+    [Theory]
+    [InlineData(1024, true)]
+    [InlineData(6L * 1024 * 1024 * 1024, false)]
+    public void ShouldHashArchiveInnerEntry_respects_only_size_threshold(long fileSizeBytes, bool expected)
+    {
+        var options = new GlobalOptions
+        {
+            SkipHashForLargeFiles = true,
+            LargeFileHashThresholdBytes = 5L * 1024 * 1024 * 1024,
+            SkipHashForExtensions = true,
+            SkipHashExtensions = "bin"
+        };
+
+        Assert.Equal(expected, options.ShouldHashArchiveInnerEntry(fileSizeBytes));
+        Assert.False(options.ShouldHash(fileSizeBytes, ".bin"));
+    }
+
     [Fact]
     public void ResolveScanParallelism_automatic_uses_half_of_logical_processors()
     {

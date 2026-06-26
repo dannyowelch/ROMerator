@@ -30,6 +30,8 @@ public sealed class PlatformLibraryEntry
 
     public string? PlatformName { get; init; }
 
+    public long PlatformId { get; init; }
+
     public int ArchiveEntryCount { get; init; }
 
     public RomSetType? RomSetType { get; init; }

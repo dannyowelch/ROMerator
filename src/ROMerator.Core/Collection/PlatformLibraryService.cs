@@ -97,10 +97,11 @@ public sealed class PlatformLibraryService
         bool includeMissing)
     {
         var setContext = BuildSetContext(romSets, files);
+        var primaryArchiveSha1ByFileId = LoadPrimaryArchiveSha1ByFileId(files);
 
         var entries = files
             .Where(platformFile => !setContext.HiddenMemberFileIds.Contains(platformFile.File.Id))
-            .Select(platformFile => MapToEntry(platformFile, setContext))
+            .Select(platformFile => MapToEntry(platformFile, setContext, primaryArchiveSha1ByFileId))
             .ToList();
 
         DuplicateDetector.ApplyDuplicateFlags(entries);
@@ -139,9 +140,21 @@ public sealed class PlatformLibraryService
             files.ToDictionary(item => item.File.Id, item => item));
     }
 
+    private IReadOnlyDictionary<long, string> LoadPrimaryArchiveSha1ByFileId(
+        IReadOnlyList<PlatformGameFile> files)
+    {
+        var archiveContainerIds = files
+            .Where(item => item.File.ContainerType is ContainerType.Zip or ContainerType.SevenZip)
+            .Select(item => item.File.Id)
+            .ToList();
+
+        return _gameFileRepository.GetPrimaryArchiveEntrySha1ByContainerFileIds(archiveContainerIds);
+    }
+
     private static PlatformLibraryEntry MapToEntry(
         PlatformGameFile platformGameFile,
-        LibrarySetContext setContext)
+        LibrarySetContext setContext,
+        IReadOnlyDictionary<long, string> primaryArchiveSha1ByFileId)
     {
         var file = platformGameFile.File;
         setContext.PrimarySetByFileId.TryGetValue(file.Id, out var romSet);
@@ -160,7 +173,7 @@ public sealed class PlatformLibraryService
             gameTitle,
             filename,
             absolutePath,
-            file.Sha1 ?? string.Empty,
+            ResolveSha1(file, primaryArchiveSha1ByFileId) ?? string.Empty,
             platformGameFile.CollectionName,
             platformGameFile.PlatformName ?? string.Empty
         };
@@ -206,11 +219,12 @@ public sealed class PlatformLibraryService
             SizeBytes = sizeBytes,
             AbsolutePath = folderAbsolutePath ?? absolutePath,
             FolderPath = folderAbsolutePath,
-            Sha1 = file.Sha1,
+            Sha1 = ResolveSha1(file, primaryArchiveSha1ByFileId),
             ContainerType = file.ContainerType,
             Status = file.Status,
             CollectionName = platformGameFile.CollectionName,
             PlatformName = platformGameFile.PlatformName,
+            PlatformId = file.PlatformId,
             ArchiveEntryCount = platformGameFile.ArchiveEntryCount,
             RomSetType = romSet?.SetType,
             RomSetSource = romSet?.Source,
@@ -218,6 +232,11 @@ public sealed class PlatformLibraryService
             SearchText = string.Join('\n', searchParts.Where(part => !string.IsNullOrWhiteSpace(part)))
         };
     }
+
+    private static string? ResolveSha1(
+        GameFile file,
+        IReadOnlyDictionary<long, string> primaryArchiveSha1ByFileId) =>
+        file.Sha1 ?? primaryArchiveSha1ByFileId.GetValueOrDefault(file.Id);
 
     private sealed record LibrarySetContext(
         HashSet<long> HiddenMemberFileIds,

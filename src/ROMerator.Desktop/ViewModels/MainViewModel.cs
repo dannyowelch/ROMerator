@@ -177,7 +177,8 @@ public partial class MainViewModel : ObservableObject
 
     public bool HasSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null;
 
-    public bool CanGroupSelectedFiles => IsPlatformEditing && PlatformEditorId != 0 && _selectedCollectionFileIds.Count >= 2;
+    public bool CanGroupSelectedFiles =>
+        ResolveGroupingPlatformId() is not null && _selectedCollectionFileIds.Count >= 2;
 
     public bool CanEditSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null
         && SelectedCollectionEntry.SetType == RomSetType.Folder;
@@ -189,6 +190,10 @@ public partial class MainViewModel : ObservableObject
         && HasScannablePlatformFolders(PlatformEditorId);
 
     public bool CanScanAllCollections => !IsScanning && RomCollections.Any(collection => HasScannableCollection(collection.Id));
+
+    public bool CanClickScanAllCollectionsButton => _isScanAllActive || CanScanAllCollections;
+
+    public string ScanAllCollectionsButtonText => _isScanAllActive ? "Cancel Scan" : "Scan All Collections";
 
     public bool IsCollectionEditorScanActive =>
         IsCollectionEditing
@@ -607,9 +612,15 @@ public partial class MainViewModel : ObservableObject
         await RunPlatformScanAsync(PlatformEditorId, PlatformEditorName);
     }
 
-    [RelayCommand(CanExecute = nameof(CanScanAllCollections))]
+    [RelayCommand(CanExecute = nameof(CanClickScanAllCollectionsButton), AllowConcurrentExecutions = true)]
     private async Task ScanAllCollectionsAsync()
     {
+        if (_isScanAllActive)
+        {
+            CancelScan();
+            return;
+        }
+
         var targets = RomCollections
             .Where(collection => HasScannableCollection(collection.Id))
             .ToList();
@@ -625,8 +636,8 @@ public partial class MainViewModel : ObservableObject
         }
 
         _scanCancellation = new CancellationTokenSource();
-        IsScanning = true;
         _isScanAllActive = true;
+        IsScanning = true;
         IsScanIndeterminate = true;
         ScanProgressValue = 0;
         ResetAllCollectionScanStatuses();
@@ -694,11 +705,11 @@ public partial class MainViewModel : ObservableObject
             _collectionScanProgress.Clear();
             _platformScanProgress.Clear();
             _activeScanCount = 0;
+            _isScanAllActive = false;
             IsScanning = false;
             IsScanIndeterminate = true;
             _scanCancellation?.Dispose();
             _scanCancellation = null;
-            _isScanAllActive = false;
             _currentScanningCollectionId = null;
             NotifyCollectionEditorScanState();
             NotifyPlatformEditorScanState();
@@ -978,6 +989,8 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanScanCollection));
         OnPropertyChanged(nameof(CanScanPlatform));
         OnPropertyChanged(nameof(CanScanAllCollections));
+        OnPropertyChanged(nameof(CanClickScanAllCollectionsButton));
+        OnPropertyChanged(nameof(ScanAllCollectionsButtonText));
         ScanCollectionCommand.NotifyCanExecuteChanged();
         ScanPlatformCommand.NotifyCanExecuteChanged();
         ScanAllCollectionsCommand.NotifyCanExecuteChanged();
@@ -1229,9 +1242,15 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanGroupSelectedFiles))]
     private void GroupSelectedFiles()
     {
+        var platformId = ResolveGroupingPlatformId();
+        if (platformId is null)
+        {
+            return;
+        }
+
         try
         {
-            _romSetManagementService.CreateManualFolderSet(PlatformEditorId, _selectedCollectionFileIds);
+            _romSetManagementService.CreateManualFolderSet(platformId.Value, _selectedCollectionFileIds);
             RefreshLibrary();
             StatusMessage = $"Grouped {_selectedCollectionFileIds.Count} file(s) into a folder set.";
         }
@@ -1318,6 +1337,27 @@ public partial class MainViewModel : ObservableObject
         SelectedCollectionEntry?.RomSetId is not null
         && SelectedCollectionEntry.SetType == RomSetType.Folder
         && SelectedCollectionEntry.RomSetSource != RomSetSource.Manual;
+
+    private long? ResolveGroupingPlatformId()
+    {
+        if (IsPlatformEditing && PlatformEditorId != 0)
+        {
+            return PlatformEditorId;
+        }
+
+        if (!IsCollectionEditing || CollectionEditorId == 0 || _selectedCollectionFileIds.Count == 0)
+        {
+            return null;
+        }
+
+        var platformIds = CollectionEntries
+            .Where(entry => _selectedCollectionFileIds.Contains(entry.FileId))
+            .Select(entry => entry.PlatformId)
+            .Distinct()
+            .ToList();
+
+        return platformIds.Count == 1 ? platformIds[0] : null;
+    }
 
     private void LoadCollectionPlatformFolders(long collectionId)
     {

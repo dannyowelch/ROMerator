@@ -341,6 +341,10 @@ public class ScanServiceTests
             var entries = context.GameFileRepository.GetArchiveEntries(archiveFile.Id);
             Assert.Single(entries);
             Assert.NotNull(entries[0].Sha1);
+
+            var libraryEntries = context.LibraryService.GetPlatformLibrary(platform.Id);
+            var libraryEntry = Assert.Single(libraryEntries);
+            Assert.Equal(entries[0].Sha1, libraryEntry.Sha1);
         }
         finally
         {
@@ -413,6 +417,116 @@ public class ScanServiceTests
         }
     }
 
+    [Fact]
+    public async Task ScanPlatformAsync_hashes_inner_bin_rom_in_zip_despite_extension_skip_list()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var zipPath = Path.Combine(workspace, "game.zip");
+        await File.WriteAllBytesAsync(zipPath, CreateZipContaining("game.bin", [0x01, 0x02, 0x03, 0x04]));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Atari 2600", "a2600");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeZip = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(zipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
+            Assert.NotNull(archiveFile);
+
+            var entries = context.GameFileRepository.GetArchiveEntries(archiveFile.Id);
+            var entry = Assert.Single(entries);
+            Assert.Equal("game.bin", entry.InnerPath);
+            Assert.NotNull(entry.Sha1);
+
+            var libraryEntry = Assert.Single(context.LibraryService.GetPlatformLibrary(platform.Id));
+            Assert.Equal(entry.Sha1, libraryEntry.Sha1);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_hashes_inner_bin_rom_in_7z_despite_extension_skip_list()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var sevenZipPath = Path.Combine(workspace, "game.7z");
+        await File.WriteAllBytesAsync(sevenZipPath, await File.ReadAllBytesAsync(GetTestDataPath("game.7z")));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Atari 2600", "a2600");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativePath = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(sevenZipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativePath);
+            Assert.NotNull(archiveFile);
+
+            var entries = context.GameFileRepository.GetArchiveEntries(archiveFile.Id);
+            var entry = Assert.Single(entries);
+            Assert.Equal("game.bin", entry.InnerPath);
+            Assert.NotNull(entry.Sha1);
+
+            var libraryEntry = Assert.Single(context.LibraryService.GetPlatformLibrary(platform.Id));
+            Assert.Equal(entry.Sha1, libraryEntry.Sha1);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_rehashes_archive_when_inner_hashes_are_missing()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var zipPath = Path.Combine(workspace, "game.zip");
+        await File.WriteAllBytesAsync(zipPath, CreateZipContaining("game.bin", [0x01, 0x02, 0x03, 0x04]));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Atari 2600", "a2600");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeZip = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(zipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
+            Assert.NotNull(archiveFile);
+
+            ClearArchiveEntryHashes(databasePath, archiveFile.Id);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var entries = context.GameFileRepository.GetArchiveEntries(archiveFile.Id);
+            Assert.NotNull(Assert.Single(entries).Sha1);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
     private static byte[] CreateZipContaining(string entryName, byte[] content)
     {
         using var memoryStream = new MemoryStream();
@@ -424,5 +538,19 @@ public class ScanServiceTests
         }
 
         return memoryStream.ToArray();
+    }
+
+    private static string GetTestDataPath(string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "TestData", fileName);
+
+    private static void ClearArchiveEntryHashes(string databasePath, long containerFileId)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={databasePath}");
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE archive_entries SET sha1 = NULL WHERE container_file_id = $containerFileId;";
+        command.Parameters.AddWithValue("$containerFileId", containerFileId);
+        command.ExecuteNonQuery();
     }
 }

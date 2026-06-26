@@ -189,6 +189,49 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return entries;
     }
 
+    public IReadOnlyDictionary<long, string> GetPrimaryArchiveEntrySha1ByContainerFileIds(
+        IReadOnlyList<long> containerFileIds)
+    {
+        if (containerFileIds.Count == 0)
+        {
+            return new Dictionary<long, string>();
+        }
+
+        var parameterNames = containerFileIds.Select((_, index) => $"$containerFileId{index}").ToList();
+
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT container_file_id, sha1
+            FROM (
+                SELECT container_file_id, sha1,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY container_file_id
+                           ORDER BY size DESC, inner_path COLLATE NOCASE) AS row_number
+                FROM archive_entries
+                WHERE sha1 IS NOT NULL
+                  AND container_file_id IN ({string.Join(", ", parameterNames)})
+            )
+            WHERE row_number = 1;
+            """;
+
+        for (var index = 0; index < containerFileIds.Count; index++)
+        {
+            command.Parameters.AddWithValue(parameterNames[index], containerFileIds[index]);
+        }
+
+        var results = new Dictionary<long, string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            results[reader.GetInt64(0)] = reader.GetString(1);
+        }
+
+        return results;
+    }
+
     private IReadOnlyList<PlatformGameFile> QueryPlatformGameFiles(
         string whereClause,
         Action<SqliteCommand> configure,

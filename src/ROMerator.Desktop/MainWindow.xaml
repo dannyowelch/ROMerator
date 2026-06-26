@@ -81,7 +81,7 @@
                             HorizontalAlignment="Stretch"
                             Command="{Binding OpenBulkImportWizardCommand}" />
                     <Button DockPanel.Dock="Top"
-                            Content="Scan All Collections"
+                            Content="{Binding ScanAllCollectionsButtonText}"
                             Style="{StaticResource ActionButton}"
                             Margin="0,0,0,8"
                             HorizontalAlignment="Stretch"
@@ -527,7 +527,7 @@
                                 </DataGrid>
 
                                 <DockPanel Grid.Row="4" Margin="0,8,0,8"
-                                           Visibility="{Binding IsPlatformEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                           Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel DockPanel.Dock="Right"
                                                 Orientation="Horizontal">
                                         <Button Content="Group Selected"
@@ -559,7 +559,7 @@
                                           CanUserAddRows="False"
                                           CanUserDeleteRows="False"
                                           HeadersVisibility="Column"
-                                          Visibility="{Binding IsPlatformEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                          Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Filename"
                                                             Binding="{Binding Filename}"

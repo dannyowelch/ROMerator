@@ -35,6 +35,8 @@ public sealed class CollectionEntryViewModel
 
     public RomSetSource? RomSetSource { get; init; }
 
+    public long PlatformId { get; init; }
+
     public bool HasRomSet => RomSetId.HasValue;
 
     public static CollectionEntryViewModel FromEntry(PlatformLibraryEntry entry, bool showPlatformColumn)
@@ -45,6 +47,7 @@ public sealed class CollectionEntryViewModel
             RomSetId = entry.RomSetId,
             SetType = entry.RomSetType,
             RomSetSource = entry.RomSetSource,
+            PlatformId = entry.PlatformId,
             GameTitle = entry.GameTitle,
             Filename = entry.Filename,
             SizeDisplay = FileSizeFormatter.Format(entry.SizeBytes),

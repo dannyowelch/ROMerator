@@ -273,7 +273,7 @@ public sealed class ScanService : IScanService
             ? ContainerType.SevenZip
             : ContainerType.Zip;
 
-        if (TryGetUnchangedArchive(existing, fileInfo, containerType, out var cachedEntryCount))
+        if (TryGetUnchangedArchive(existing, fileInfo, containerType, hashingOptions, out var cachedEntryCount))
         {
             var upsert = BuildUpsert(collection, folder, relativePath, fileInfo, containerType, existing!.Sha1);
             ApplyUpsert(upsert, result);
@@ -309,10 +309,7 @@ public sealed class ScanService : IScanService
             entries = await ArchiveScanner.ScanArchiveAsync(
                 absolutePath,
                 cancellationToken,
-                (size, innerPath) => hashingOptions.ShouldHash(
-                    size,
-                    Path.GetExtension(innerPath),
-                    skipHashExtensions));
+                (size, _) => hashingOptions.ShouldHashArchiveInnerEntry(size));
         }
         catch
         {
@@ -390,6 +387,7 @@ public sealed class ScanService : IScanService
         GameFile? existing,
         FileInfo fileInfo,
         ContainerType containerType,
+        GlobalOptions hashingOptions,
         out int cachedEntryCount)
     {
         cachedEntryCount = 0;
@@ -400,6 +398,13 @@ public sealed class ScanService : IScanService
 
         var entries = _gameFileRepository.GetArchiveEntries(existing.Id);
         if (entries.Count == 0)
+        {
+            return false;
+        }
+
+        if (entries.Any(entry =>
+                entry.Sha1 is null
+                && hashingOptions.ShouldHashArchiveInnerEntry(entry.Size)))
         {
             return false;
         }
