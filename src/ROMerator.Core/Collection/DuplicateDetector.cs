@@ -9,21 +9,40 @@ public static class DuplicateDetector
             entry.DuplicateKind = DuplicateKind.None;
         }
 
-        MarkHashDuplicates(entries);
+        MarkContainerHashDuplicates(entries);
+        MarkInnerHashDuplicates(entries);
         MarkSimilarFilenameDuplicates(entries);
     }
 
-    private static void MarkHashDuplicates(IList<PlatformLibraryEntry> entries)
+    private static void MarkContainerHashDuplicates(IList<PlatformLibraryEntry> entries)
     {
         var groups = entries
-            .Where(entry => !string.IsNullOrWhiteSpace(entry.Sha1))
-            .GroupBy(entry => entry.Sha1!, StringComparer.OrdinalIgnoreCase);
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.ContainerSha1))
+            .GroupBy(entry => entry.ContainerSha1!, StringComparer.OrdinalIgnoreCase);
 
         foreach (var group in groups.Where(group => group.Count() > 1))
         {
             foreach (var entry in group)
             {
-                entry.DuplicateKind = DuplicateKind.Hash;
+                entry.DuplicateKind = DuplicateKind.ContainerHash;
+            }
+        }
+    }
+
+    private static void MarkInnerHashDuplicates(IList<PlatformLibraryEntry> entries)
+    {
+        var groups = entries
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.PrimaryInnerSha1))
+            .GroupBy(entry => entry.PrimaryInnerSha1!, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in groups.Where(group => group.Count() > 1))
+        {
+            foreach (var entry in group)
+            {
+                if (entry.DuplicateKind == DuplicateKind.None)
+                {
+                    entry.DuplicateKind = DuplicateKind.InnerHash;
+                }
             }
         }
     }

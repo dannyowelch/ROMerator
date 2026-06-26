@@ -22,6 +22,10 @@ public sealed class PlatformLibraryEntry
 
     public string? Sha1 { get; init; }
 
+    public string? ContainerSha1 { get; init; }
+
+    public string? PrimaryInnerSha1 { get; init; }
+
     public ContainerType ContainerType { get; init; }
 
     public FileStatus Status { get; init; }

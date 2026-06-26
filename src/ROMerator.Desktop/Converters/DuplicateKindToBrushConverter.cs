@@ -17,8 +17,9 @@ public sealed class DuplicateKindToBrushConverter : IValueConverter
 
         var resourceKey = duplicateKind switch
         {
-            DuplicateKind.Hash => "Brush.DuplicateHash",
-            DuplicateKind.SimilarFilename => "Brush.DuplicateNameSize",
+            DuplicateKind.ContainerHash => "Brush.DuplicateContainerHash",
+            DuplicateKind.InnerHash => "Brush.DuplicateInnerHash",
+            DuplicateKind.SimilarFilename => "Brush.DuplicateSimilarTitle",
             _ => null
         };
 

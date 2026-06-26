@@ -1355,7 +1355,8 @@ public partial class MainViewModel : ObservableObject
 
         var summary = _libraryService.Summarize(entries);
         CollectionSummaryText =
-            $"{summary.TotalCount} ROM(s) shown | {summary.HashDuplicateCount} hash duplicate(s) | " +
+            $"{summary.TotalCount} ROM(s) shown | {summary.ContainerHashDuplicateCount} container duplicate(s) | " +
+            $"{summary.InnerHashDuplicateCount} content duplicate(s) | " +
             $"{summary.SimilarFilenameDuplicateCount} similar title(s)";
     }
 

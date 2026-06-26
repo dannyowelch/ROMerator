@@ -312,15 +312,23 @@
                                               VerticalAlignment="Center" />
                                     <Border Width="14"
                                             Height="14"
-                                            Background="{StaticResource Brush.DuplicateHashLegend}"
+                                            Background="{StaticResource Brush.DuplicateContainerHashLegend}"
                                             Margin="0,0,6,0" />
-                                    <TextBlock Text="Hash duplicate"
+                                    <TextBlock Text="Container duplicate"
                                                Style="{StaticResource MutedText}"
                                                Margin="0,0,16,0"
                                                VerticalAlignment="Center" />
                                     <Border Width="14"
                                             Height="14"
-                                            Background="{StaticResource Brush.DuplicateNameSizeLegend}"
+                                            Background="{StaticResource Brush.DuplicateInnerHashLegend}"
+                                            Margin="0,0,6,0" />
+                                    <TextBlock Text="Content duplicate"
+                                               Style="{StaticResource MutedText}"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <Border Width="14"
+                                            Height="14"
+                                            Background="{StaticResource Brush.DuplicateSimilarTitleLegend}"
                                             Margin="0,0,6,0" />
                                     <TextBlock Text="Similar title"
                                                Style="{StaticResource MutedText}"
@@ -344,14 +352,19 @@
                                         <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding DuplicateKind}"
-                                                             Value="{x:Static collection:DuplicateKind.Hash}">
+                                                             Value="{x:Static collection:DuplicateKind.ContainerHash}">
                                                     <Setter Property="Background"
-                                                            Value="{StaticResource Brush.DuplicateHash}" />
+                                                            Value="{StaticResource Brush.DuplicateContainerHash}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DuplicateKind}"
+                                                             Value="{x:Static collection:DuplicateKind.InnerHash}">
+                                                    <Setter Property="Background"
+                                                            Value="{StaticResource Brush.DuplicateInnerHash}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding DuplicateKind}"
                                                              Value="{x:Static collection:DuplicateKind.SimilarFilename}">
                                                     <Setter Property="Background"
-                                                            Value="{StaticResource Brush.DuplicateNameSize}" />
+                                                            Value="{StaticResource Brush.DuplicateSimilarTitle}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

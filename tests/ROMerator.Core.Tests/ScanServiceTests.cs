@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Microsoft.Data.Sqlite;
+using ROMerator.Core.Options;
 using ROMerator.Core.RomCollections;
 using ROMerator.Core.Scanning;
 using ROMerator.Data;
@@ -345,6 +346,47 @@ public class ScanServiceTests
             var libraryEntries = context.LibraryService.GetPlatformLibrary(platform.Id);
             var libraryEntry = Assert.Single(libraryEntries);
             Assert.Equal(entries[0].Sha1, libraryEntry.Sha1);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_hashes_archive_container_on_rescan_when_option_enabled()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var zipPath = Path.Combine(workspace, "packed.zip");
+        await File.WriteAllBytesAsync(zipPath, CreateZipContaining("inner.nes", [0x01, 0x02, 0x03, 0x04]));
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Nintendo NES", "nes");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeZip = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(zipPath));
+            var archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
+            Assert.NotNull(archiveFile);
+            Assert.Null(archiveFile.Sha1);
+
+            var globalOptionsService = new GlobalOptionsService(new GlobalOptionsRepository(new SqliteConnectionFactory(databasePath)));
+            var options = globalOptionsService.GetOptions();
+            options.SkipHashForArchiveContainers = false;
+            globalOptionsService.SaveOptions(options);
+
+            await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            archiveFile = context.GameFileRepository.GetByRelativePath(collection.Id, relativeZip);
+            Assert.NotNull(archiveFile);
+            Assert.False(string.IsNullOrEmpty(archiveFile.Sha1));
         }
         finally
         {

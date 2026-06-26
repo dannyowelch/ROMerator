@@ -63,7 +63,8 @@ public sealed class CollectionEntryViewModel
             DuplicateKind = entry.DuplicateKind,
             DuplicateLabel = entry.DuplicateKind switch
             {
-                DuplicateKind.Hash => "Hash duplicate",
+                DuplicateKind.ContainerHash => "Container duplicate",
+                DuplicateKind.InnerHash => "Content duplicate",
                 DuplicateKind.SimilarFilename => "Similar title",
                 _ => string.Empty
             }

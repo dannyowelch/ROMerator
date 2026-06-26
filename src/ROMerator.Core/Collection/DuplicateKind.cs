@@ -3,6 +3,7 @@ namespace ROMerator.Core.Collection;
 public enum DuplicateKind
 {
     None,
-    Hash,
+    ContainerHash,
+    InnerHash,
     SimilarFilename
 }

@@ -287,7 +287,7 @@ public sealed class ScanService : IScanService
             ? ContainerType.SevenZip
             : ContainerType.Zip;
 
-        if (TryGetUnchangedArchive(existing, fileInfo, containerType, hashingOptions, out var cachedEntryCount))
+        if (TryGetUnchangedArchive(existing, fileInfo, containerType, hashingOptions, skipHashExtensions, out var cachedEntryCount))
         {
             var upsert = BuildUpsert(collection, folder, relativePath, fileInfo, containerType, existing!.Sha1);
             ApplyUpsert(upsert, result);
@@ -403,10 +403,18 @@ public sealed class ScanService : IScanService
         FileInfo fileInfo,
         ContainerType containerType,
         GlobalOptions hashingOptions,
+        HashSet<string> skipHashExtensions,
         out int cachedEntryCount)
     {
         cachedEntryCount = 0;
         if (existing is null || !MetadataMatches(existing, fileInfo, containerType))
+        {
+            return false;
+        }
+
+        if (!hashingOptions.SkipHashForArchiveContainers
+            && hashingOptions.ShouldHash(fileInfo.Length, fileInfo.Extension, skipHashExtensions)
+            && string.IsNullOrEmpty(existing.Sha1))
         {
             return false;
         }

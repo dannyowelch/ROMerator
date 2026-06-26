@@ -84,13 +84,15 @@ public sealed class PlatformLibraryService
     public LibrarySummary Summarize(IReadOnlyList<PlatformLibraryEntry> entries)
     {
         var activeCount = entries.Count(entry => entry.Status == FileStatus.Active);
-        var hashDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.Hash);
+        var containerHashDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.ContainerHash);
+        var innerHashDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.InnerHash);
         var similarFilenameDuplicates = entries.Count(entry => entry.DuplicateKind == DuplicateKind.SimilarFilename);
 
         return new LibrarySummary(
             TotalCount: entries.Count,
             ActiveCount: activeCount,
-            HashDuplicateCount: hashDuplicates,
+            ContainerHashDuplicateCount: containerHashDuplicates,
+            InnerHashDuplicateCount: innerHashDuplicates,
             SimilarFilenameDuplicateCount: similarFilenameDuplicates);
     }
 
@@ -171,12 +173,17 @@ public sealed class PlatformLibraryService
         var memberCount = 0;
         var filename = file.Filename;
         string? folderAbsolutePath = null;
+        var containerSha1 = file.Sha1;
+        var primaryInnerSha1 = ResolvePrimaryInnerSha1(file, primaryArchiveSha1ByFileId);
+        var displaySha1 = containerSha1 ?? primaryInnerSha1;
         var searchParts = new List<string>
         {
             gameTitle,
             filename,
             absolutePath,
-            ResolveSha1(file, primaryArchiveSha1ByFileId) ?? string.Empty,
+            displaySha1 ?? string.Empty,
+            containerSha1 ?? string.Empty,
+            primaryInnerSha1 ?? string.Empty,
             platformGameFile.CollectionName,
             platformGameFile.PlatformName ?? string.Empty
         };
@@ -222,7 +229,9 @@ public sealed class PlatformLibraryService
             SizeBytes = sizeBytes,
             AbsolutePath = folderAbsolutePath ?? absolutePath,
             FolderPath = folderAbsolutePath,
-            Sha1 = ResolveSha1(file, primaryArchiveSha1ByFileId),
+            Sha1 = displaySha1,
+            ContainerSha1 = containerSha1,
+            PrimaryInnerSha1 = primaryInnerSha1,
             ContainerType = file.ContainerType,
             Status = file.Status,
             CollectionName = platformGameFile.CollectionName,
@@ -236,10 +245,17 @@ public sealed class PlatformLibraryService
         };
     }
 
-    private static string? ResolveSha1(
+    private static string? ResolvePrimaryInnerSha1(
         GameFile file,
-        IReadOnlyDictionary<long, string> primaryArchiveSha1ByFileId) =>
-        file.Sha1 ?? primaryArchiveSha1ByFileId.GetValueOrDefault(file.Id);
+        IReadOnlyDictionary<long, string> primaryArchiveSha1ByFileId)
+    {
+        if (file.ContainerType is ContainerType.Zip or ContainerType.SevenZip)
+        {
+            return primaryArchiveSha1ByFileId.GetValueOrDefault(file.Id);
+        }
+
+        return file.Sha1;
+    }
 
     private sealed record LibrarySetContext(
         HashSet<long> HiddenMemberFileIds,
@@ -252,5 +268,6 @@ public sealed class PlatformLibraryService
 public sealed record LibrarySummary(
     int TotalCount,
     int ActiveCount,
-    int HashDuplicateCount,
+    int ContainerHashDuplicateCount,
+    int InnerHashDuplicateCount,
     int SimilarFilenameDuplicateCount);

@@ -15,10 +15,12 @@
     <Color x:Key="Color.Accent">#89B4FA</Color>
     <Color x:Key="Color.AccentHover">#74A8FC</Color>
     <Color x:Key="Color.Warning">#F9E2AF</Color>
-    <Color x:Key="Color.DuplicateHash">#5C3A47</Color>
-    <Color x:Key="Color.DuplicateNameSize">#5C4E35</Color>
-    <Color x:Key="Color.DuplicateHashLegend">#7A4A5A</Color>
-    <Color x:Key="Color.DuplicateNameSizeLegend">#7A6A45</Color>
+    <Color x:Key="Color.DuplicateContainerHash">#5C2E35</Color>
+    <Color x:Key="Color.DuplicateInnerHash">#5C3F2A</Color>
+    <Color x:Key="Color.DuplicateSimilarTitle">#5C5230</Color>
+    <Color x:Key="Color.DuplicateContainerHashLegend">#7A3D47</Color>
+    <Color x:Key="Color.DuplicateInnerHashLegend">#7A5535</Color>
+    <Color x:Key="Color.DuplicateSimilarTitleLegend">#7A6E40</Color>
     <Color x:Key="Color.ScanActive">#89B4FA</Color>
     <Color x:Key="Color.ScanComplete">#A6E3A1</Color>
     <Color x:Key="Color.ScanFailed">#F38BA8</Color>
@@ -46,10 +48,12 @@
     <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" />
     <SolidColorBrush x:Key="Brush.AccentHover" Color="{StaticResource Color.AccentHover}" />
     <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" />
-    <SolidColorBrush x:Key="Brush.DuplicateHash" Color="{StaticResource Color.DuplicateHash}" />
-    <SolidColorBrush x:Key="Brush.DuplicateNameSize" Color="{StaticResource Color.DuplicateNameSize}" />
-    <SolidColorBrush x:Key="Brush.DuplicateHashLegend" Color="{StaticResource Color.DuplicateHashLegend}" />
-    <SolidColorBrush x:Key="Brush.DuplicateNameSizeLegend" Color="{StaticResource Color.DuplicateNameSizeLegend}" />
+    <SolidColorBrush x:Key="Brush.DuplicateContainerHash" Color="{StaticResource Color.DuplicateContainerHash}" />
+    <SolidColorBrush x:Key="Brush.DuplicateInnerHash" Color="{StaticResource Color.DuplicateInnerHash}" />
+    <SolidColorBrush x:Key="Brush.DuplicateSimilarTitle" Color="{StaticResource Color.DuplicateSimilarTitle}" />
+    <SolidColorBrush x:Key="Brush.DuplicateContainerHashLegend" Color="{StaticResource Color.DuplicateContainerHashLegend}" />
+    <SolidColorBrush x:Key="Brush.DuplicateInnerHashLegend" Color="{StaticResource Color.DuplicateInnerHashLegend}" />
+    <SolidColorBrush x:Key="Brush.DuplicateSimilarTitleLegend" Color="{StaticResource Color.DuplicateSimilarTitleLegend}" />
     <SolidColorBrush x:Key="Brush.ScanActive" Color="{StaticResource Color.ScanActive}" />
     <SolidColorBrush x:Key="Brush.ScanComplete" Color="{StaticResource Color.ScanComplete}" />
     <SolidColorBrush x:Key="Brush.ScanFailed" Color="{StaticResource Color.ScanFailed}" />
