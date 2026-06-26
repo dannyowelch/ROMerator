@@ -53,7 +53,8 @@ public sealed class GlobalOptionsService(IGlobalOptionsRepository repository)
                 ? GlobalOptions.DefaultSkipHashExtensions
                 : SkipHashExtensionsParser.NormalizeList(options.SkipHashExtensions),
             SkipHashForArchiveContainers = options.SkipHashForArchiveContainers,
-            ScanParallelism = NormalizeScanParallelism(options.ScanParallelism)
+            ScanParallelism = NormalizeScanParallelism(options.ScanParallelism),
+            UseSystemInfoScanExtensions = options.UseSystemInfoScanExtensions
         };
     }
 

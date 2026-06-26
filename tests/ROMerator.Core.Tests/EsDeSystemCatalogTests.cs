@@ -17,14 +17,51 @@ public class EsDeSystemCatalogTests
     }
 
     [Fact]
+    public void Catalog_contains_xbox_extensions()
+    {
+        Assert.True(EsDeSystemCatalog.TryGetSystem("xbox", out var system));
+        Assert.Equal("Microsoft Xbox", system.Name);
+        Assert.Contains("iso", system.ScanExtensions);
+        Assert.Contains("xiso", system.ScanExtensions);
+    }
+
+    [Fact]
     public void Catalog_contains_xbox_360_extensions()
     {
         Assert.True(EsDeSystemCatalog.TryGetSystem("xbox360", out var system));
         Assert.Equal("Microsoft Xbox 360", system.Name);
         Assert.Contains("iso", system.ScanExtensions);
         Assert.Contains("zar", system.ScanExtensions);
-        Assert.Contains("xex", system.ScanExtensions);
-        Assert.Contains("lnk", system.ScanExtensions);
+    }
+
+    [Fact]
+    public void Catalog_contains_atari_lynx_extensions()
+    {
+        Assert.True(EsDeSystemCatalog.TryGetSystem("atarilynx", out var system));
+        Assert.Equal("Atari Lynx", system.Name);
+        Assert.Contains("lnx", system.ScanExtensions);
+        Assert.Contains("lyx", system.ScanExtensions);
+        Assert.Contains("o", system.ScanExtensions);
+    }
+
+    [Fact]
+    public void Catalog_contains_sega_game_gear_extensions()
+    {
+        Assert.True(EsDeSystemCatalog.TryGetSystem("gamegear", out var system));
+        Assert.Equal("Sega Game Gear", system.Name);
+        Assert.Contains("gg", system.ScanExtensions);
+        Assert.Contains("sms", system.ScanExtensions);
+    }
+
+    [Fact]
+    public void Catalog_contains_gce_vectrex_extensions()
+    {
+        Assert.True(EsDeSystemCatalog.TryGetSystem("vectrex", out var system));
+        Assert.Equal("GCE Vectrex", system.Name);
+        Assert.Contains("vec", system.ScanExtensions);
+        Assert.Contains("bin", system.ScanExtensions);
+        Assert.Contains("gam", system.ScanExtensions);
+        Assert.Contains("vc", system.ScanExtensions);
     }
 
     [Fact]

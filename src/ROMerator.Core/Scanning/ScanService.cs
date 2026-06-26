@@ -162,15 +162,10 @@ public sealed class ScanService : IScanService
         }
 
         var platform = _platformService.GetPlatform(folder.PlatformId);
-        IReadOnlyList<string>? systemInfoPaths = null;
-        if (platform is not null && !PlatformSettingsService.HasCustomScanExtensions(platform))
-        {
-            var systemInfoPath = Path.Combine(folderAbsolutePath, "systeminfo.txt");
-            if (File.Exists(systemInfoPath))
-            {
-                systemInfoPaths = [systemInfoPath];
-            }
-        }
+        var systemInfoPaths = ResolveSystemInfoPaths(
+            platform,
+            folderAbsolutePath,
+            hashingOptions.UseSystemInfoScanExtensions);
 
         var extensionFilter = PlatformSettingsService.CreateFilter(platform, systemInfoPaths);
         var filePaths = DirectoryEnumerator.EnumerateCandidateFiles(folderAbsolutePath, extensionFilter).ToList();
@@ -472,6 +467,42 @@ public sealed class ScanService : IScanService
             Sha1 = sha1,
             ContainerType = containerType
         };
+    }
+
+    private IReadOnlyList<string>? ResolveSystemInfoPaths(
+        Platform? platform,
+        string folderAbsolutePath,
+        bool useSystemInfoScanExtensions)
+    {
+        if (!useSystemInfoScanExtensions || platform is null || PlatformSettingsService.HasCustomScanExtensions(platform))
+        {
+            return null;
+        }
+
+        var currentSystemInfoPath = Path.Combine(folderAbsolutePath, "systeminfo.txt");
+        if (File.Exists(currentSystemInfoPath))
+        {
+            return [currentSystemInfoPath];
+        }
+
+        var paths = new List<string>();
+        foreach (var mappedFolder in _collectionService.GetFoldersForPlatform(platform.Id))
+        {
+            var mappedCollection = _collectionService.GetCollection(mappedFolder.CollectionId);
+            if (mappedCollection is null)
+            {
+                continue;
+            }
+
+            var mappedFolderPath = _collectionService.ResolvePlatformFolderAbsolutePath(mappedCollection, mappedFolder);
+            var systemInfoPath = Path.Combine(mappedFolderPath, "systeminfo.txt");
+            if (File.Exists(systemInfoPath))
+            {
+                paths.Add(systemInfoPath);
+            }
+        }
+
+        return paths.Count > 0 ? paths : null;
     }
 
     private static string FormatFolderLabel(RomCollection collection, CollectionPlatformFolder folder) =>

@@ -569,6 +569,116 @@ public class ScanServiceTests
         }
     }
 
+    [Fact]
+    public async Task ScanPlatformAsync_discovers_vectrex_vec_files_without_systeminfo()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspace = Path.Combine(Path.GetTempPath(), $"romerator-scan-vectrex-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workspace);
+
+        var romPath = Path.Combine(workspace, "Armor Attack (1982).vec");
+        await File.WriteAllBytesAsync(romPath, [0x01, 0x02, 0x03, 0x04]);
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("GCE Vectrex", "vectrex");
+            TestCollectionHelper.RegisterCollectionRoot(context.CollectionService, platform.Id, workspace);
+
+            var result = await context.ScanService.ScanPlatformAsync(platform.Id);
+
+            Assert.Equal(1, result.FilesDiscovered);
+            Assert.Equal(1, result.FilesAdded);
+
+            var collection = Assert.Single(context.CollectionService.GetAllCollections());
+            var relativeRom = CollectionPathResolver.ToRelativePath(collection.RootPath, Path.GetFullPath(romPath));
+            Assert.NotNull(context.GameFileRepository.GetByRelativePath(collection.Id, relativeRom));
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_uses_systeminfo_from_other_mapped_collection_when_folder_has_none()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspaceRoot = Path.Combine(Path.GetTempPath(), $"romerator-scan-vectrex-fallback-{Guid.NewGuid():N}");
+        var launchboxFolder = Path.Combine(workspaceRoot, "launchbox");
+        var ayNThorFolder = Path.Combine(workspaceRoot, "ayn");
+        Directory.CreateDirectory(launchboxFolder);
+        Directory.CreateDirectory(ayNThorFolder);
+
+        await File.WriteAllBytesAsync(Path.Combine(launchboxFolder, "Armor Attack (1982).vec"), [0x01, 0x02]);
+        await File.WriteAllTextAsync(
+            Path.Combine(ayNThorFolder, "systeminfo.txt"),
+            """
+            Supported file extensions:
+            .vec .VEC
+            """);
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath, options =>
+            {
+                options.UseSystemInfoScanExtensions = true;
+            });
+            var platform = context.PlatformService.CreatePlatform("Unknown Platform", "unknown-platform");
+            var launchbox = context.CollectionService.CreateCollection("Launchbox", launchboxFolder);
+            var ayNThor = context.CollectionService.CreateCollection("AYN Thor", ayNThorFolder);
+            context.CollectionService.AddPlatformFolder(launchbox.Id, platform.Id, ".");
+            context.CollectionService.AddPlatformFolder(ayNThor.Id, platform.Id, ".");
+
+            var result = await context.ScanService.ScanCollectionAsync(launchbox.Id);
+
+            Assert.Equal(1, result.FilesDiscovered);
+            Assert.Equal(1, result.FilesAdded);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspaceRoot);
+        }
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_ignores_systeminfo_when_global_option_disabled()
+    {
+        var databasePath = TestCollectionHelper.CreateTempDatabasePath();
+        var workspaceRoot = Path.Combine(Path.GetTempPath(), $"romerator-scan-systeminfo-disabled-{Guid.NewGuid():N}");
+        var launchboxFolder = Path.Combine(workspaceRoot, "launchbox");
+        var ayNThorFolder = Path.Combine(workspaceRoot, "ayn");
+        Directory.CreateDirectory(launchboxFolder);
+        Directory.CreateDirectory(ayNThorFolder);
+
+        await File.WriteAllBytesAsync(Path.Combine(launchboxFolder, "custom.vecxonly"), [0x01, 0x02]);
+        await File.WriteAllTextAsync(
+            Path.Combine(ayNThorFolder, "systeminfo.txt"),
+            """
+            Supported file extensions:
+            .vecxonly .VECXONLY
+            """);
+
+        try
+        {
+            var context = TestCollectionHelper.CreateScanContext(databasePath);
+            var platform = context.PlatformService.CreatePlatform("Unknown Platform", "unknown-platform");
+            var launchbox = context.CollectionService.CreateCollection("Launchbox", launchboxFolder);
+            var ayNThor = context.CollectionService.CreateCollection("AYN Thor", ayNThorFolder);
+            context.CollectionService.AddPlatformFolder(launchbox.Id, platform.Id, ".");
+            context.CollectionService.AddPlatformFolder(ayNThor.Id, platform.Id, ".");
+
+            var result = await context.ScanService.ScanCollectionAsync(launchbox.Id);
+
+            Assert.Equal(0, result.FilesDiscovered);
+            Assert.Equal(0, result.FilesAdded);
+        }
+        finally
+        {
+            TestCollectionHelper.Cleanup(databasePath, workspaceRoot);
+        }
+    }
+
     private static byte[] CreateZipContaining(string entryName, byte[] content)
     {
         using var memoryStream = new MemoryStream();

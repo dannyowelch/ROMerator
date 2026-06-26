@@ -20,6 +20,7 @@ public partial class GlobalOptionsViewModel : ObservableObject
         SkipHashExtensionsText = _originalOptions.SkipHashExtensions;
         SkipHashForArchiveContainers = _originalOptions.SkipHashForArchiveContainers;
         ScanParallelismText = FormatScanParallelism(_originalOptions.ScanParallelism);
+        UseSystemInfoScanExtensions = _originalOptions.UseSystemInfoScanExtensions;
     }
 
     public bool Saved { get; private set; }
@@ -42,6 +43,9 @@ public partial class GlobalOptionsViewModel : ObservableObject
     [ObservableProperty]
     private string _scanParallelismText = "0";
 
+    [ObservableProperty]
+    private bool _useSystemInfoScanExtensions;
+
     public string LargeFileThresholdHint =>
         SkipHashForLargeFiles
             ? "Files larger than this size will not be hashed during scans."
@@ -60,6 +64,11 @@ public partial class GlobalOptionsViewModel : ObservableObject
     public string ScanParallelismHint =>
         "Number of files processed concurrently during scans. Use 0 for automatic (half of logical CPU count, typically one file per physical core). Increase manually for faster scans on fast storage.";
 
+    public string UseSystemInfoScanExtensionsHint =>
+        UseSystemInfoScanExtensions
+            ? "Scan extension lists may be overridden by systeminfo.txt files in mapped ROM folders."
+            : "Scan extensions come from the ES-DE catalog or saved platform settings only.";
+
     partial void OnSkipHashForLargeFilesChanged(bool value) =>
         OnPropertyChanged(nameof(LargeFileThresholdHint));
 
@@ -68,6 +77,9 @@ public partial class GlobalOptionsViewModel : ObservableObject
 
     partial void OnSkipHashForArchiveContainersChanged(bool value) =>
         OnPropertyChanged(nameof(SkipHashForArchiveContainersHint));
+
+    partial void OnUseSystemInfoScanExtensionsChanged(bool value) =>
+        OnPropertyChanged(nameof(UseSystemInfoScanExtensionsHint));
 
     [RelayCommand]
     private void Save()
@@ -85,7 +97,8 @@ public partial class GlobalOptionsViewModel : ObservableObject
             SkipHashForExtensions = SkipHashForExtensions,
             SkipHashExtensions = SkipHashExtensionsText,
             SkipHashForArchiveContainers = SkipHashForArchiveContainers,
-            ScanParallelism = scanParallelism
+            ScanParallelism = scanParallelism,
+            UseSystemInfoScanExtensions = UseSystemInfoScanExtensions
         };
 
         _globalOptionsService.SaveOptions(options);

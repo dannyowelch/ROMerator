@@ -41,6 +41,12 @@ public sealed class GlobalOptions
     /// </summary>
     public int ScanParallelism { get; set; } = DefaultScanParallelism;
 
+    /// <summary>
+    /// When true, scan extension lists may be sourced from systeminfo.txt files in mapped ROM folders.
+    /// When false (default), platform catalog defaults and saved platform settings are used instead.
+    /// </summary>
+    public bool UseSystemInfoScanExtensions { get; set; }
+
     public static int ResolveAutomaticScanParallelism() =>
         Math.Max(1, Environment.ProcessorCount / 2);
 
@@ -82,6 +88,7 @@ public sealed class GlobalOptions
         SkipHashForExtensions = SkipHashForExtensions,
         SkipHashExtensions = SkipHashExtensions,
         SkipHashForArchiveContainers = SkipHashForArchiveContainers,
-        ScanParallelism = ScanParallelism
+        ScanParallelism = ScanParallelism,
+        UseSystemInfoScanExtensions = UseSystemInfoScanExtensions
     };
 }

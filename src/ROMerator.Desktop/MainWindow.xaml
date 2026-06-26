@@ -653,7 +653,7 @@
                                                    FontSize="16"
                                                    FontWeight="SemiBold"
                                                    Margin="0,0,0,4" />
-                                        <TextBlock Text="File extensions discovered during scans for this platform. Defaults come from the ES-DE system catalog, or from systeminfo.txt in a mapped ROM folder when present. .zip and .7z archives are always scanned."
+                                        <TextBlock Text="File extensions discovered during scans for this platform. Defaults come from the ES-DE system catalog unless overridden here. Enable systeminfo.txt processing in Global Options when needed. .zip and .7z archives are always scanned."
                                                    Style="{StaticResource MutedText}"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,8" />

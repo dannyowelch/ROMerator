@@ -1921,8 +1921,13 @@ public partial class MainViewModel : ObservableObject
         NewScanExtensionText = string.Empty;
     }
 
-    private IReadOnlyList<string> ResolveSystemInfoPaths(Platform platform)
+    private IReadOnlyList<string>? ResolveSystemInfoPaths(Platform platform)
     {
+        if (!_globalOptionsService.GetOptions().UseSystemInfoScanExtensions)
+        {
+            return null;
+        }
+
         var paths = new List<string>();
         foreach (var folder in _collectionService.GetFoldersForPlatform(platform.Id))
         {
@@ -1940,7 +1945,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        return paths;
+        return paths.Count > 0 ? paths : null;
     }
 
     private void ClearCollectionEditor()

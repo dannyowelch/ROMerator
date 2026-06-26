@@ -23,6 +23,7 @@ public class GlobalOptionsServiceTests
             Assert.True(options.SkipHashForArchiveContainers);
             Assert.Equal(GlobalOptions.DefaultScanParallelism, options.ScanParallelism);
             Assert.Equal(GlobalOptions.ResolveAutomaticScanParallelism(), options.ResolveScanParallelism());
+            Assert.False(options.UseSystemInfoScanExtensions);
         }
         finally
         {
@@ -45,7 +46,8 @@ public class GlobalOptionsServiceTests
                 SkipHashForExtensions = true,
                 SkipHashExtensions = "chd, iso",
                 SkipHashForArchiveContainers = false,
-                ScanParallelism = 8
+                ScanParallelism = 8,
+                UseSystemInfoScanExtensions = true
             };
 
             service.SaveOptions(options);
@@ -57,6 +59,7 @@ public class GlobalOptionsServiceTests
             Assert.Equal("chd, iso", loaded.SkipHashExtensions);
             Assert.False(loaded.SkipHashForArchiveContainers);
             Assert.Equal(8, loaded.ScanParallelism);
+            Assert.True(loaded.UseSystemInfoScanExtensions);
         }
         finally
         {
