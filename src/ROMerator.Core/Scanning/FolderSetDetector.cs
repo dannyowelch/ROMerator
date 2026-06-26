@@ -60,6 +60,11 @@ public static class FolderSetDetector
                 continue;
             }
 
+            if (displayTitle.Equals(".m3u_discs", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             candidates.Add(new FolderSetCandidate(
                 folderRelativePath,
                 displayTitle,

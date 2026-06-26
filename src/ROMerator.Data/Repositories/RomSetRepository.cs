@@ -387,6 +387,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         "chd" => RomSetType.Chd,
         "iso" => RomSetType.Iso,
         "archive" => RomSetType.Archive,
+        "m3u" => RomSetType.M3u,
         _ => RomSetType.Single
     };
 
@@ -397,6 +398,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         RomSetType.Chd => "chd",
         RomSetType.Iso => "iso",
         RomSetType.Archive => "archive",
+        RomSetType.M3u => "m3u",
         _ => "single"
     };
 

@@ -83,6 +83,12 @@ public sealed class CollectionEntryViewModel
             return $"CUE set ({fileCount} files)";
         }
 
+        if (entry.RomSetType == Data.Enums.RomSetType.M3u)
+        {
+            var discCount = entry.RomSetMemberCount > 1 ? entry.RomSetMemberCount - 1 : 1;
+            return $"M3U ({discCount} disc{(discCount == 1 ? string.Empty : "s")})";
+        }
+
         if (entry.RomSetType == Data.Enums.RomSetType.Archive)
         {
             return entry.ContainerType switch

@@ -11,6 +11,7 @@ public static class RomExtensionFilter
     private static readonly HashSet<string> RomExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".32x", ".3ds", ".a26", ".a52", ".a78", ".bin", ".chd", ".cue", ".gb", ".gba", ".gbc",
+        ".m3u",
         ".gc", ".gen", ".gg", ".gdi", ".iso", ".lnx", ".md", ".mds", ".n64", ".nds", ".nes",
         ".ngc", ".ngp", ".pce", ".rom", ".sfc", ".smc", ".smd", ".sms", ".srm", ".vb", ".v64",
         ".wad", ".wbfs", ".wua", ".z64"

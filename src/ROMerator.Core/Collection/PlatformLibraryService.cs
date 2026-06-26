@@ -181,7 +181,7 @@ public sealed class PlatformLibraryService
         if (romSet is not null)
         {
             memberCount = romSet.Members.Count;
-            if (romSet.SetType is RomSetType.CueBin or RomSetType.Folder)
+            if (romSet.SetType is RomSetType.CueBin or RomSetType.Folder or RomSetType.M3u)
             {
                 sizeBytes = romSet.Members
                     .Select(member => setContext.FileById.GetValueOrDefault(member.FileId))

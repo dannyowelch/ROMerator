@@ -7,5 +7,6 @@ public enum RomSetType
     CueBin,
     Chd,
     Iso,
-    Archive
+    Archive,
+    M3u
 }

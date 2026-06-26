@@ -57,12 +57,101 @@ public sealed class RomSetGroupingService
         var claimedFileIds = new HashSet<long>(reservedFileIds);
         var claimedArchiveIds = new HashSet<long>();
 
+        BuildLooseM3uSets(collection, platformFiles, folderRoots, pathIndex, sets, claimedFileIds);
         BuildFolderSets(collection, platformFiles, folderRoots, sets, claimedFileIds);
         BuildLooseCueSets(collection, platformFiles, folderRoots, pathIndex, sets, claimedFileIds);
         await BuildArchiveCueSetsAsync(platformFiles, collection, sets, claimedArchiveIds, cancellationToken);
 
         _romSetRepository.ReplaceAutoCollectionPlatformSets(collectionId, platformId, sets);
         return manualSets.Count + sets.Count;
+    }
+
+    private static void BuildLooseM3uSets(
+        RomCollection collection,
+        IReadOnlyList<PlatformGameFile> platformFiles,
+        IReadOnlyDictionary<long, string> folderRoots,
+        IReadOnlyDictionary<string, GameFile> pathIndex,
+        ICollection<RomSetUpsert> sets,
+        ISet<long> claimedFileIds)
+    {
+        foreach (var platformFile in platformFiles)
+        {
+            var m3uFile = platformFile.File;
+            var m3uAbsolutePath = CollectionPathResolver.ResolveAbsolutePath(collection.RootPath, m3uFile.RelativePath);
+
+            if (claimedFileIds.Contains(m3uFile.Id)
+                || m3uFile.ContainerType != ContainerType.None
+                || !IsM3uExtension(m3uFile.Extension)
+                || !File.Exists(m3uAbsolutePath))
+            {
+                continue;
+            }
+
+            string m3uContent;
+            try
+            {
+                m3uContent = File.ReadAllText(m3uAbsolutePath);
+            }
+            catch
+            {
+                continue;
+            }
+
+            var companions = ResolveLooseM3uCompanions(m3uFile, m3uAbsolutePath, m3uContent, pathIndex, claimedFileIds);
+            if (companions.Count == 0)
+            {
+                continue;
+            }
+
+            folderRoots.TryGetValue(m3uFile.CollectionPlatformFolderId, out var scanRoot);
+            var displayTitle = RomSetTitleResolver.ResolveLooseM3uSet(m3uFile, scanRoot, collection.RootPath);
+            var members = new List<RomSetMemberUpsert>
+            {
+                new() { FileId = m3uFile.Id, Role = "primary" }
+            };
+
+            foreach (var companion in companions)
+            {
+                members.Add(new RomSetMemberUpsert { FileId = companion.Id, Role = "member" });
+                claimedFileIds.Add(companion.Id);
+            }
+
+            claimedFileIds.Add(m3uFile.Id);
+
+            sets.Add(new RomSetUpsert
+            {
+                SetType = RomSetType.M3u,
+                PrimaryFileId = m3uFile.Id,
+                DisplayTitle = displayTitle,
+                Source = RomSetSource.Auto,
+                Members = members
+            });
+        }
+    }
+
+    private static List<GameFile> ResolveLooseM3uCompanions(
+        GameFile m3uFile,
+        string m3uAbsolutePath,
+        string m3uContent,
+        IReadOnlyDictionary<string, GameFile> pathIndex,
+        ISet<long> claimedFileIds)
+    {
+        var companions = new List<GameFile>();
+
+        foreach (var referencedFile in M3uPlaylistParser.ParseReferencedFiles(m3uContent))
+        {
+            var companionPath = M3uPlaylistParser.ResolveCompanionPath(m3uAbsolutePath, referencedFile);
+            if (!pathIndex.TryGetValue(companionPath, out var companion)
+                || companion.Id == m3uFile.Id
+                || claimedFileIds.Contains(companion.Id))
+            {
+                continue;
+            }
+
+            companions.Add(companion);
+        }
+
+        return companions;
     }
 
     private static void BuildFolderSets(
@@ -278,4 +367,7 @@ public sealed class RomSetGroupingService
 
     private static bool IsCueExtension(string? extension) =>
         string.Equals(extension, ".cue", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsM3uExtension(string? extension) =>
+        string.Equals(extension, ".m3u", StringComparison.OrdinalIgnoreCase);
 }

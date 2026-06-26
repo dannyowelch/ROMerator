@@ -23,6 +23,24 @@ public static class RomSetTitleResolver
         return Path.GetFileNameWithoutExtension(cueFile.Filename);
     }
 
+    public static string ResolveLooseM3uSet(GameFile m3uFile, string? scanRootPath, string collectionRootPath)
+    {
+        var m3uAbsolutePath = CollectionPathResolver.ResolveAbsolutePath(collectionRootPath, m3uFile.RelativePath);
+        var m3uDirectory = Path.GetDirectoryName(m3uAbsolutePath);
+        if (!string.IsNullOrWhiteSpace(m3uDirectory)
+            && !string.IsNullOrWhiteSpace(scanRootPath)
+            && !PathsEqual(m3uDirectory, scanRootPath))
+        {
+            var folderName = Path.GetFileName(m3uDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (!string.IsNullOrWhiteSpace(folderName))
+            {
+                return folderName;
+            }
+        }
+
+        return Path.GetFileNameWithoutExtension(m3uFile.Filename);
+    }
+
     public static string ResolveArchiveCueSet(string containerFilename, string cueInnerPath)
     {
         var normalizedCue = cueInnerPath.Replace('\\', '/');
