@@ -48,11 +48,17 @@ internal static class TestCollectionHelper
         var platformRepository = new PlatformRepository(connectionFactory);
         var romCollectionRepository = new RomCollectionRepository(connectionFactory);
         var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
+        var collectionUnmappedFolderRepository = new CollectionUnmappedFolderRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
         var globalOptionsRepository = new GlobalOptionsRepository(connectionFactory);
         var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-        var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+        var collectionService = new RomCollectionService(
+            romCollectionRepository,
+            collectionPlatformFolderRepository,
+            collectionUnmappedFolderRepository,
+            gameFileRepository,
+            romSetRepository);
         var globalOptionsService = new GlobalOptionsService(globalOptionsRepository);
 
         if (configureOptions is not null)

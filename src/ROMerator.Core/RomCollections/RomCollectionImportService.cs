@@ -55,6 +55,21 @@ public sealed class RomCollectionImportService
         return previewItems;
     }
 
+    public IReadOnlyList<ScanFolderImportPreviewItem> BuildUnmappedFolderPreview(
+        string rootPath,
+        IReadOnlyCollection<string> mappedRelativeFolderPaths)
+    {
+        if (mappedRelativeFolderPaths.Count == 0)
+        {
+            return BuildPreview(rootPath);
+        }
+
+        var mappedFolders = new HashSet<string>(mappedRelativeFolderPaths, StringComparer.OrdinalIgnoreCase);
+        return BuildPreview(rootPath)
+            .Where(item => !mappedFolders.Contains(CollectionPathResolver.NormalizeRelativePath(item.FolderName)))
+            .ToList();
+    }
+
     public RomCollectionImportResult Apply(
         string collectionName,
         string rootPath,

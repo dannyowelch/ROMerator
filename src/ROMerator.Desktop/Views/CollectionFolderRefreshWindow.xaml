@@ -1,0 +1,130 @@
+<Window x:Class="ROMerator.Desktop.Views.CollectionFolderRefreshWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review Folder Changes"
+        Height="640"
+        Width="920"
+        MinHeight="420"
+        MinWidth="720"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Brush.Background}"
+        Foreground="{StaticResource Brush.Text}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="Review Folder Changes"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,8" />
+
+        <TextBlock Grid.Row="1"
+                   Text="{Binding SummaryText}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource Brush.Subtext}"
+                   Margin="0,0,0,12" />
+
+        <TextBlock Grid.Row="2"
+                   Text="Missing Mapped Folders"
+                   Style="{StaticResource FieldLabel}"
+                   Margin="0,0,0,4"
+                   Visibility="{Binding HasMissingRows, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+        <DataGrid Grid.Row="3"
+                  ItemsSource="{Binding MissingRows}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  HeadersVisibility="Column"
+                  Margin="0,0,0,12"
+                  MinHeight="120"
+                  Visibility="{Binding HasMissingRows, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Mapped Folder"
+                                    Binding="{Binding RelativeFolderPath}"
+                                    IsReadOnly="True"
+                                    Width="160" />
+                <DataGridTextColumn Header="Platform"
+                                    Binding="{Binding PlatformName}"
+                                    IsReadOnly="True"
+                                    Width="140" />
+                <DataGridTemplateColumn Header="Action" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding ReplacementOptions}"
+                                      SelectedItem="{Binding SelectedReplacement, UpdateSourceTrigger=PropertyChanged}"
+                                      DisplayMemberPath="DisplayName"
+                                      HorizontalAlignment="Stretch"
+                                      Margin="0"
+                                      Padding="4,2" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="4"
+                   Text="New Folders on Disk"
+                   Style="{StaticResource FieldLabel}"
+                   Margin="0,0,0,4"
+                   Visibility="{Binding HasNewFolders, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+        <DataGrid Grid.Row="5"
+                  ItemsSource="{Binding NewFolders}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  HeadersVisibility="Column"
+                  MinHeight="120"
+                  Margin="0,0,0,12"
+                  Visibility="{Binding HasNewFolders, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Folder"
+                                    Binding="{Binding FolderName}"
+                                    IsReadOnly="True"
+                                    Width="160" />
+                <DataGridTextColumn Header="After Apply"
+                                    Binding="{Binding AfterApplyDisplay}"
+                                    IsReadOnly="True"
+                                    Width="280" />
+                <DataGridTextColumn Header="Path"
+                                    Binding="{Binding FolderPath}"
+                                    IsReadOnly="True"
+                                    Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="6"
+                   Text="{Binding StatusMessage}"
+                   Foreground="{StaticResource Brush.Warning}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+
+        <StackPanel Grid.Row="7"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+            <Button Content="Apply"
+                    Style="{StaticResource ActionButton}"
+                    Margin="0"
+                    Command="{Binding ApplyCommand}"
+                    CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Button Content="Cancel"
+                    Style="{StaticResource ActionButton}"
+                    Margin="0"
+                    Command="{Binding CancelCommand}"
+                    CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" />
+        </StackPanel>
+    </Grid>
+</Window>

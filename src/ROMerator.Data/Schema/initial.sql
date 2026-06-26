@@ -31,8 +31,15 @@ CREATE TABLE IF NOT EXISTS collection_platform_folders (
     enabled                 INTEGER NOT NULL DEFAULT 1,
     tier_hint               TEXT NOT NULL DEFAULT 'neutral',
     created_at              TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (collection_id, relative_folder_path),
-    UNIQUE (collection_id, platform_id)
+    UNIQUE (collection_id, relative_folder_path)
+);
+
+CREATE TABLE IF NOT EXISTS collection_unmapped_folders (
+    id                      INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    collection_id           INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    relative_folder_path    TEXT NOT NULL,
+    created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (collection_id, relative_folder_path)
 );
 
 CREATE TABLE IF NOT EXISTS dat_sets (

@@ -27,12 +27,20 @@ public partial class MainWindow : Window
         var platformRepository = new PlatformRepository(connectionFactory);
         var romCollectionRepository = new RomCollectionRepository(connectionFactory);
         var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
+        var collectionUnmappedFolderRepository = new CollectionUnmappedFolderRepository(connectionFactory);
         var gameFileRepository = new GameFileRepository(connectionFactory);
         var romSetRepository = new RomSetRepository(connectionFactory);
         var globalOptionsRepository = new GlobalOptionsRepository(connectionFactory);
         var platformSeeder = new PlatformSeeder(platformRepository);
         var platformService = new PlatformService(platformRepository, platformSeeder);
-        var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+        var collectionService = new RomCollectionService(
+            romCollectionRepository,
+            collectionPlatformFolderRepository,
+            collectionUnmappedFolderRepository,
+            gameFileRepository,
+            romSetRepository);
+        var folderSyncService = new CollectionFolderSyncService(collectionService, platformService);
+        var folderRefreshLauncher = new CollectionFolderRefreshLauncher(folderSyncService);
         var globalOptionsService = new GlobalOptionsService(globalOptionsRepository);
         var importService = new RomCollectionImportService(platformService, collectionService);
         var romSetGroupingService = new RomSetGroupingService(
@@ -53,6 +61,9 @@ public partial class MainWindow : Window
         var viewModel = new MainViewModel(
             platformService,
             collectionService,
+            importService,
+            folderSyncService,
+            folderRefreshLauncher,
             scanService,
             libraryService,
             romSetManagementService,

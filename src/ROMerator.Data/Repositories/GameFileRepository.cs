@@ -140,6 +140,70 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return marked;
     }
 
+    public int RebaseRelativePaths(
+        long collectionId,
+        long collectionPlatformFolderId,
+        string oldRelativeFolderPrefix,
+        string newRelativeFolderPrefix)
+    {
+        var oldPrefix = NormalizeRelativePath(oldRelativeFolderPrefix);
+        var newPrefix = NormalizeRelativePath(newRelativeFolderPrefix);
+        if (string.Equals(oldPrefix, newPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        using var selectCommand = connection.CreateCommand();
+        selectCommand.Transaction = transaction;
+        selectCommand.CommandText = """
+            SELECT id, relative_path
+            FROM files
+            WHERE collection_id = $collectionId
+              AND collection_platform_folder_id = $collectionPlatformFolderId;
+            """;
+        selectCommand.Parameters.AddWithValue("$collectionId", collectionId);
+        selectCommand.Parameters.AddWithValue("$collectionPlatformFolderId", collectionPlatformFolderId);
+
+        var updates = new List<(long FileId, string RelativePath)>();
+        using (var reader = selectCommand.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var fileId = reader.GetInt64(0);
+                var relativePath = reader.GetString(1);
+                if (!IsUnderRelativePathPrefix(relativePath, oldPrefix))
+                {
+                    continue;
+                }
+
+                updates.Add((fileId, RebaseRelativePathPrefix(relativePath, oldPrefix, newPrefix)));
+            }
+        }
+
+        var updated = 0;
+        foreach (var (fileId, relativePath) in updates)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                UPDATE files
+                SET relative_path = $relativePath,
+                    last_scanned_at = datetime('now')
+                WHERE id = $id;
+                """;
+            command.Parameters.AddWithValue("$id", fileId);
+            command.Parameters.AddWithValue("$relativePath", relativePath);
+            updated += command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
     public IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false) =>
         QueryPlatformGameFiles(
             """
@@ -400,4 +464,36 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             "7z" => ContainerType.SevenZip,
             _ => ContainerType.None
         };
+
+    private static string NormalizeRelativePath(string relativePath) =>
+        relativePath.Replace('\\', '/').TrimStart('/');
+
+    private static string RebaseRelativePathPrefix(string relativePath, string oldPrefix, string newPrefix)
+    {
+        var normalized = NormalizeRelativePath(relativePath);
+        var oldNormalized = NormalizeRelativePath(oldPrefix);
+        var newNormalized = NormalizeRelativePath(newPrefix);
+
+        if (normalized.Equals(oldNormalized, StringComparison.OrdinalIgnoreCase))
+        {
+            return newNormalized;
+        }
+
+        var oldWithSlash = oldNormalized + "/";
+        if (normalized.StartsWith(oldWithSlash, StringComparison.OrdinalIgnoreCase))
+        {
+            return newNormalized + normalized[oldNormalized.Length..];
+        }
+
+        return normalized;
+    }
+
+    private static bool IsUnderRelativePathPrefix(string relativePath, string prefix)
+    {
+        var normalized = NormalizeRelativePath(relativePath);
+        var prefixNormalized = NormalizeRelativePath(prefix);
+
+        return normalized.Equals(prefixNormalized, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(prefixNormalized + "/", StringComparison.OrdinalIgnoreCase);
+    }
 }

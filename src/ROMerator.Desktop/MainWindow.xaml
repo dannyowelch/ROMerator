@@ -258,19 +258,32 @@
                                                   IsChecked="{Binding CollectionEditorEnabled}"
                                                   Margin="0,0,0,16" />
 
-                                        <TextBlock Text="Platform Folders"
+                                        <TextBlock Text="Platform Folder Mappings"
                                                    FontSize="16"
                                                    FontWeight="SemiBold"
+                                                   Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding CollectionFolderMappingSummary}"
+                                                   Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap"
                                                    Margin="0,0,0,8" />
+                                        <Button Content="Refresh Folders"
+                                                Style="{StaticResource ActionButton}"
+                                                HorizontalAlignment="Left"
+                                                Margin="0,0,0,12"
+                                                Command="{Binding RefreshCollectionFoldersCommand}" />
+
+                                        <TextBlock Text="Mapped Folders"
+                                                   Style="{StaticResource FieldLabel}"
+                                                   Margin="0,0,0,4" />
                                         <DataGrid ItemsSource="{Binding CollectionPlatformFolders}"
                                                   SelectedItem="{Binding SelectedCollectionPlatformFolder}"
                                                   AutoGenerateColumns="False"
                                                   CanUserAddRows="False"
                                                   CanUserDeleteRows="False"
                                                   HeadersVisibility="Column"
-                                                  MinHeight="120"
-                                                  MaxHeight="220"
-                                                  Margin="0,0,0,12">
+                                                  MinHeight="100"
+                                                  MaxHeight="180"
+                                                  Margin="0,0,0,16">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Platform"
                                                                     Binding="{Binding PlatformName}"
@@ -283,6 +296,52 @@
                                                 <DataGridCheckBoxColumn Header="Enabled"
                                                                         Binding="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}"
                                                                         Width="70" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+
+                                        <TextBlock Text="Unmapped Folders"
+                                                   Style="{StaticResource FieldLabel}"
+                                                   Margin="0,0,0,4"
+                                                   Visibility="{Binding HasCollectionUnmappedFolders, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <TextBlock Text="These subfolders exist in the collection root but are not linked to a platform. Select a platform to add them to scans."
+                                                   Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8"
+                                                   Visibility="{Binding HasCollectionUnmappedFolders, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <DataGrid ItemsSource="{Binding CollectionUnmappedFolders}"
+                                                  AutoGenerateColumns="False"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  HeadersVisibility="Column"
+                                                  MinHeight="100"
+                                                  MaxHeight="220"
+                                                  Margin="0,0,0,12"
+                                                  Visibility="{Binding HasCollectionUnmappedFolders, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Folder"
+                                                                    Binding="{Binding FolderName}"
+                                                                    IsReadOnly="True"
+                                                                    Width="140" />
+                                                <DataGridTemplateColumn Header="Platform" Width="220">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <ComboBox ItemsSource="{Binding DataContext.CollectionPlatformOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                      SelectedItem="{Binding SelectedPlatform, UpdateSourceTrigger=PropertyChanged}"
+                                                                      DisplayMemberPath="DisplayName"
+                                                                      HorizontalAlignment="Stretch"
+                                                                      Margin="0"
+                                                                      Padding="4,2" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Match"
+                                                                    Binding="{Binding MatchStatus}"
+                                                                    IsReadOnly="True"
+                                                                    Width="160" />
+                                                <DataGridTextColumn Header="Path"
+                                                                    Binding="{Binding FolderPath}"
+                                                                    IsReadOnly="True"
+                                                                    Width="*" />
                                             </DataGrid.Columns>
                                         </DataGrid>
 

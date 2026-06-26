@@ -407,4 +407,94 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
 
     private static string ToSourceValue(RomSetSource source) =>
         source == RomSetSource.Manual ? "manual" : "auto";
+
+    public int RebaseFolderPaths(long collectionId, string oldRelativeFolderPrefix, string newRelativeFolderPrefix)
+    {
+        var oldPrefix = NormalizeRelativePath(oldRelativeFolderPrefix);
+        var newPrefix = NormalizeRelativePath(newRelativeFolderPrefix);
+        if (string.Equals(oldPrefix, newPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        using var selectCommand = connection.CreateCommand();
+        selectCommand.Transaction = transaction;
+        selectCommand.CommandText = """
+            SELECT id, folder_path
+            FROM rom_sets
+            WHERE collection_id = $collectionId
+              AND folder_path IS NOT NULL;
+            """;
+        selectCommand.Parameters.AddWithValue("$collectionId", collectionId);
+
+        var updates = new List<(long SetId, string FolderPath)>();
+        using (var reader = selectCommand.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var setId = reader.GetInt64(0);
+                var folderPath = reader.GetString(1);
+                if (!IsUnderRelativePathPrefix(folderPath, oldPrefix))
+                {
+                    continue;
+                }
+
+                updates.Add((setId, RebaseRelativePathPrefix(folderPath, oldPrefix, newPrefix)));
+            }
+        }
+
+        var updated = 0;
+        foreach (var (setId, folderPath) in updates)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                UPDATE rom_sets
+                SET folder_path = $folderPath
+                WHERE id = $id;
+                """;
+            command.Parameters.AddWithValue("$id", setId);
+            command.Parameters.AddWithValue("$folderPath", folderPath);
+            updated += command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
+    private static string NormalizeRelativePath(string relativePath) =>
+        relativePath.Replace('\\', '/').TrimStart('/');
+
+    private static string RebaseRelativePathPrefix(string relativePath, string oldPrefix, string newPrefix)
+    {
+        var normalized = NormalizeRelativePath(relativePath);
+        var oldNormalized = NormalizeRelativePath(oldPrefix);
+        var newNormalized = NormalizeRelativePath(newPrefix);
+
+        if (normalized.Equals(oldNormalized, StringComparison.OrdinalIgnoreCase))
+        {
+            return newNormalized;
+        }
+
+        var oldWithSlash = oldNormalized + "/";
+        if (normalized.StartsWith(oldWithSlash, StringComparison.OrdinalIgnoreCase))
+        {
+            return newNormalized + normalized[oldNormalized.Length..];
+        }
+
+        return normalized;
+    }
+
+    private static bool IsUnderRelativePathPrefix(string relativePath, string prefix)
+    {
+        var normalized = NormalizeRelativePath(relativePath);
+        var prefixNormalized = NormalizeRelativePath(prefix);
+
+        return normalized.Equals(prefixNormalized, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(prefixNormalized + "/", StringComparison.OrdinalIgnoreCase);
+    }
 }

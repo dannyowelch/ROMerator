@@ -56,6 +56,12 @@ public interface IGameFileRepository
 
     int MarkMissing(long collectionId, long collectionPlatformFolderId, IReadOnlySet<string> activeRelativePaths);
 
+    int RebaseRelativePaths(
+        long collectionId,
+        long collectionPlatformFolderId,
+        string oldRelativeFolderPrefix,
+        string newRelativeFolderPrefix);
+
     IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false);
 
     IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false);

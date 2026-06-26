@@ -8,4 +8,7 @@ public sealed class PlatformPickerItem
 
     public static PlatformPickerItem CreateNone() =>
         new() { PlatformId = null, DisplayName = "(Do not import)" };
+
+    public static PlatformPickerItem CreateUnassigned() =>
+        new() { PlatformId = null, DisplayName = "(Select platform)" };
 }

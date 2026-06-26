@@ -84,8 +84,14 @@ public class ScanFolderPlaceholderDetectorTests
             var platformRepository = new PlatformRepository(connectionFactory);
             var romCollectionRepository = new RomCollectionRepository(connectionFactory);
             var collectionPlatformFolderRepository = new CollectionPlatformFolderRepository(connectionFactory);
+            var collectionUnmappedFolderRepository = new CollectionUnmappedFolderRepository(connectionFactory);
             var platformService = new PlatformService(platformRepository, new PlatformSeeder(platformRepository));
-            var collectionService = new RomCollectionService(romCollectionRepository, collectionPlatformFolderRepository);
+            var collectionService = new RomCollectionService(
+                romCollectionRepository,
+                collectionPlatformFolderRepository,
+                collectionUnmappedFolderRepository,
+                new GameFileRepository(connectionFactory),
+                new RomSetRepository(connectionFactory));
             var importService = new RomCollectionImportService(platformService, collectionService);
 
             platformService.CreatePlatform("Nintendo NES", "nes");
