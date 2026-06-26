@@ -62,6 +62,8 @@ public interface IGameFileRepository
         string oldRelativeFolderPrefix,
         string newRelativeFolderPrefix);
 
+    int ReassignPlatformForFolder(long collectionPlatformFolderId, long newPlatformId);
+
     IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false);
 
     IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false);

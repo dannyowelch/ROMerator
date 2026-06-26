@@ -83,6 +83,8 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<PlatformPickerItem> CollectionPlatformOptions { get; } = [];
 
+    public ObservableCollection<PlatformPickerItem> CollectionMappedPlatformOptions { get; } = [];
+
     public ObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
 
     public ObservableCollection<CollectionSetMemberViewModel> CollectionSetMembers { get; } = [];
@@ -630,11 +632,18 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var mappedFolders = _collectionService.GetFoldersForPlatform(PlatformEditorId);
+        var libraryEntries = _libraryService.GetPlatformLibrary(PlatformEditorId);
+        var confirmationMessage = BuildPlatformDeletionMessage(
+            PlatformEditorName,
+            mappedFolders.Count,
+            libraryEntries.Count);
+
         if (MessageBox.Show(
-                $"Delete platform '{PlatformEditorName}'?",
+                confirmationMessage,
                 "Delete Platform",
                 MessageBoxButton.YesNo,
-                MessageBoxImage.Question) != MessageBoxResult.Yes)
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -1543,8 +1552,8 @@ public partial class MainViewModel : ObservableObject
 
     private void LoadCollectionFolderMappings(long collectionId)
     {
-        LoadMappedCollectionFolders(collectionId);
         BuildCollectionPlatformOptions();
+        LoadMappedCollectionFolders(collectionId);
         LoadUnmappedCollectionFolders(collectionId);
         UpdateCollectionFolderMappingSummary();
     }
@@ -1552,15 +1561,18 @@ public partial class MainViewModel : ObservableObject
     private void BuildCollectionPlatformOptions()
     {
         CollectionPlatformOptions.Clear();
+        CollectionMappedPlatformOptions.Clear();
         CollectionPlatformOptions.Add(PlatformPickerItem.CreateUnassigned());
 
         foreach (var platform in _platformService.GetAllPlatforms())
         {
-            CollectionPlatformOptions.Add(new PlatformPickerItem
+            var item = new PlatformPickerItem
             {
                 PlatformId = platform.Id,
                 DisplayName = $"{platform.Name} ({platform.Slug})"
-            });
+            };
+            CollectionPlatformOptions.Add(item);
+            CollectionMappedPlatformOptions.Add(item);
         }
     }
 
@@ -1572,12 +1584,16 @@ public partial class MainViewModel : ObservableObject
         foreach (var folder in _collectionService.GetPlatformFolders(collectionId))
         {
             var platform = _platformService.GetPlatform(folder.PlatformId);
-            CollectionPlatformFolders.Add(new CollectionPlatformFolderViewModel(OnCollectionPlatformFolderChanged)
+            CollectionPlatformFolders.Add(new CollectionPlatformFolderViewModel(
+                OnCollectionPlatformFolderChanged,
+                OnMappedFolderPlatformChanged)
             {
                 Id = folder.Id,
                 CollectionId = folder.CollectionId,
                 PlatformId = folder.PlatformId,
                 PlatformName = platform?.Name ?? $"Platform {folder.PlatformId}",
+                SelectedPlatform = CollectionMappedPlatformOptions
+                    .FirstOrDefault(option => option.PlatformId == folder.PlatformId),
                 RelativeFolderPath = folder.RelativeFolderPath,
                 Priority = folder.Priority,
                 IsEnabled = folder.Enabled,
@@ -1748,6 +1764,66 @@ public partial class MainViewModel : ObservableObject
             MessageBox.Show(ex.Message, "Update Platform Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
             LoadCollectionPlatformFolders(CollectionEditorId);
         }
+    }
+
+    private void OnMappedFolderPlatformChanged(CollectionPlatformFolderViewModel viewModel)
+    {
+        if (_suppressFolderUpdate || viewModel.SelectedPlatform?.PlatformId is null)
+        {
+            return;
+        }
+
+        if (viewModel.SelectedPlatform.PlatformId == viewModel.PlatformId)
+        {
+            return;
+        }
+
+        try
+        {
+            _collectionService.ReassignPlatformFolder(
+                viewModel.Id,
+                viewModel.SelectedPlatform.PlatformId.Value);
+            StatusMessage =
+                $"Reassigned '{viewModel.RelativeFolderPath}' to {viewModel.SelectedPlatform.DisplayName} in '{CollectionEditorName}'";
+            LoadCollectionFolderMappings(CollectionEditorId);
+            RefreshPlatformList();
+            NotifyScanCommandStates();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Reassign Platform Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadCollectionFolderMappings(CollectionEditorId);
+        }
+    }
+
+    private static string BuildPlatformDeletionMessage(
+        string platformName,
+        int mappedFolderCount,
+        int libraryEntryCount)
+    {
+        var lines = new List<string>
+        {
+            $"Delete platform '{platformName}'?",
+            string.Empty,
+            "This will permanently remove:"
+        };
+
+        if (mappedFolderCount > 0)
+        {
+            lines.Add($"• {mappedFolderCount} collection folder mapping(s)");
+        }
+
+        if (libraryEntryCount > 0)
+        {
+            lines.Add($"• {libraryEntryCount} scanned library entr{(libraryEntryCount == 1 ? "y" : "ies")}");
+        }
+
+        lines.Add("• Associated ROM sets, duplicate groups, and DAT data");
+        lines.Add(string.Empty);
+        lines.Add("This action cannot be undone.");
+
+        return string.Join(Environment.NewLine, lines);
     }
 
     private void RefreshPlatformList(long? selectId = null)

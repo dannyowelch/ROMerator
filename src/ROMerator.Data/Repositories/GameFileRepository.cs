@@ -204,6 +204,23 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
         return updated;
     }
 
+    public int ReassignPlatformForFolder(long collectionPlatformFolderId, long newPlatformId)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE files
+            SET platform_id = $newPlatformId,
+                last_scanned_at = datetime('now')
+            WHERE collection_platform_folder_id = $collectionPlatformFolderId;
+            """;
+        command.Parameters.AddWithValue("$newPlatformId", newPlatformId);
+        command.Parameters.AddWithValue("$collectionPlatformFolderId", collectionPlatformFolderId);
+        return command.ExecuteNonQuery();
+    }
+
     public IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false) =>
         QueryPlatformGameFiles(
             """

@@ -468,6 +468,27 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         return updated;
     }
 
+    public int ReassignPlatformForFolder(long collectionPlatformFolderId, long newPlatformId)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE rom_sets
+            SET platform_id = $newPlatformId
+            WHERE id IN (
+                SELECT DISTINCT rsm.rom_set_id
+                FROM rom_set_members rsm
+                INNER JOIN files f ON f.id = rsm.file_id
+                WHERE f.collection_platform_folder_id = $collectionPlatformFolderId
+            );
+            """;
+        command.Parameters.AddWithValue("$newPlatformId", newPlatformId);
+        command.Parameters.AddWithValue("$collectionPlatformFolderId", collectionPlatformFolderId);
+        return command.ExecuteNonQuery();
+    }
+
     private static string NormalizeRelativePath(string relativePath) =>
         relativePath.Replace('\\', '/').TrimStart('/');
 

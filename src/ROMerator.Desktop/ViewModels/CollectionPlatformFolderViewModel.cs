@@ -6,10 +6,14 @@ namespace ROMerator.Desktop.ViewModels;
 public partial class CollectionPlatformFolderViewModel : ObservableObject
 {
     private readonly Action<CollectionPlatformFolderViewModel> _onChanged;
+    private readonly Action<CollectionPlatformFolderViewModel> _onPlatformChanged;
 
-    public CollectionPlatformFolderViewModel(Action<CollectionPlatformFolderViewModel> onChanged)
+    public CollectionPlatformFolderViewModel(
+        Action<CollectionPlatformFolderViewModel> onChanged,
+        Action<CollectionPlatformFolderViewModel> onPlatformChanged)
     {
         _onChanged = onChanged;
+        _onPlatformChanged = onPlatformChanged;
     }
 
     public long Id { get; set; }
@@ -19,6 +23,9 @@ public partial class CollectionPlatformFolderViewModel : ObservableObject
     public long PlatformId { get; set; }
 
     public required string PlatformName { get; set; }
+
+    [ObservableProperty]
+    private PlatformPickerItem? _selectedPlatform;
 
     [ObservableProperty]
     private string _relativeFolderPath = string.Empty;
@@ -37,6 +44,8 @@ public partial class CollectionPlatformFolderViewModel : ObservableObject
         ScanLocationTierHint.CuratedSource => "Curated source",
         _ => "Neutral"
     };
+
+    partial void OnSelectedPlatformChanged(PlatformPickerItem? value) => _onPlatformChanged(this);
 
     partial void OnPriorityChanged(int value) => _onChanged(this);
 

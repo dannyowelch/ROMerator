@@ -83,6 +83,8 @@ public interface IRomSetRepository
 
     int RebaseFolderPaths(long collectionId, string oldRelativeFolderPrefix, string newRelativeFolderPrefix);
 
+    int ReassignPlatformForFolder(long collectionPlatformFolderId, long newPlatformId);
+
     IReadOnlyList<RomSetMemberDetail> GetMemberDetails(long setId);
 
     IReadOnlyDictionary<long, IReadOnlyList<RomSetMemberDetail>> GetMemberDetailsBySetIds(IReadOnlyList<long> setIds);

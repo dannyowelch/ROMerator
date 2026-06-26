@@ -515,10 +515,18 @@
                                                   MaxHeight="180"
                                                   Margin="0,0,0,16">
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Platform"
-                                                                    Binding="{Binding PlatformName}"
-                                                                    IsReadOnly="True"
-                                                                    Width="140" />
+                                                <DataGridTemplateColumn Header="Platform" Width="220">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <ComboBox ItemsSource="{Binding DataContext.CollectionMappedPlatformOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                      SelectedItem="{Binding SelectedPlatform, UpdateSourceTrigger=PropertyChanged}"
+                                                                      DisplayMemberPath="DisplayName"
+                                                                      HorizontalAlignment="Stretch"
+                                                                      Margin="0"
+                                                                      Padding="4,2" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
                                                 <DataGridTextColumn Header="Folder"
                                                                     Binding="{Binding RelativeFolderPath}"
                                                                     IsReadOnly="True"

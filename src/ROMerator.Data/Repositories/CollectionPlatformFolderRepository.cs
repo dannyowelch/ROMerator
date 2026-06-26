@@ -172,7 +172,8 @@ public sealed class CollectionPlatformFolderRepository(SqliteConnectionFactory c
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE collection_platform_folders
-            SET relative_folder_path = $relativeFolderPath,
+            SET platform_id = $platformId,
+                relative_folder_path = $relativeFolderPath,
                 priority = $priority,
                 enabled = $enabled,
                 tier_hint = $tierHint

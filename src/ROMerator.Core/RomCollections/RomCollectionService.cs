@@ -149,6 +149,28 @@ public sealed class RomCollectionService
         return existing;
     }
 
+    public CollectionPlatformFolder ReassignPlatformFolder(long id, long newPlatformId)
+    {
+        if (newPlatformId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(newPlatformId), "A valid platform is required.");
+        }
+
+        var existing = _folderRepository.GetById(id)
+            ?? throw new InvalidOperationException($"Collection platform folder {id} was not found.");
+
+        if (existing.PlatformId == newPlatformId)
+        {
+            return existing;
+        }
+
+        existing.PlatformId = newPlatformId;
+        _folderRepository.Update(existing);
+        _gameFileRepository.ReassignPlatformForFolder(id, newPlatformId);
+        _romSetRepository.ReassignPlatformForFolder(id, newPlatformId);
+        return existing;
+    }
+
     public void DeletePlatformFolder(long id)
     {
         if (_folderRepository.GetById(id) is null)
