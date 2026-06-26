@@ -119,7 +119,12 @@
                    FontWeight="SemiBold"
                    Margin="0,0,0,8" />
 
-        <StackPanel Grid.Row="15"
+        <CheckBox Grid.Row="15"
+                  Content="Automatic"
+                  IsChecked="{Binding ScanParallelismAutomatic}"
+                  Margin="0,0,0,12" />
+
+        <StackPanel Grid.Row="16"
                     Orientation="Horizontal"
                     Margin="0,0,0,8">
             <TextBlock Text="Parallel files"
@@ -128,10 +133,11 @@
                        Margin="0,0,8,0" />
             <TextBox Width="80"
                      Text="{Binding ScanParallelismText, UpdateSourceTrigger=PropertyChanged}"
+                     IsReadOnly="{Binding ScanParallelismAutomatic}"
                      VerticalAlignment="Center" />
         </StackPanel>
 
-        <TextBlock Grid.Row="16"
+        <TextBlock Grid.Row="17"
                    Text="{Binding ScanParallelismHint}"
                    TextWrapping="Wrap"
                    Foreground="{StaticResource Brush.Subtext}"

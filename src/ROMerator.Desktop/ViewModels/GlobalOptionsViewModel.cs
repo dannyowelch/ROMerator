@@ -19,7 +19,11 @@ public partial class GlobalOptionsViewModel : ObservableObject
         SkipHashForExtensions = _originalOptions.SkipHashForExtensions;
         SkipHashExtensionsText = _originalOptions.SkipHashExtensions;
         SkipHashForArchiveContainers = _originalOptions.SkipHashForArchiveContainers;
-        ScanParallelismText = FormatScanParallelism(_originalOptions.ScanParallelism);
+        ScanParallelismAutomatic = _originalOptions.ScanParallelism <= 0;
+        _manualScanParallelism = _originalOptions.ScanParallelism > 0
+            ? _originalOptions.ScanParallelism
+            : GlobalOptions.ResolveAutomaticScanParallelism();
+        ScanParallelismText = FormatScanParallelismDisplay(ScanParallelismAutomatic, _manualScanParallelism);
         UseSystemInfoScanExtensions = _originalOptions.UseSystemInfoScanExtensions;
     }
 
@@ -44,7 +48,12 @@ public partial class GlobalOptionsViewModel : ObservableObject
     private string _scanParallelismText = "0";
 
     [ObservableProperty]
+    private bool _scanParallelismAutomatic = true;
+
+    [ObservableProperty]
     private bool _useSystemInfoScanExtensions;
+
+    private int _manualScanParallelism = GlobalOptions.ResolveAutomaticScanParallelism();
 
     public string LargeFileThresholdHint =>
         SkipHashForLargeFiles
@@ -62,7 +71,9 @@ public partial class GlobalOptionsViewModel : ObservableObject
             : "Archive container files are hashed in addition to their inner ROM entries.";
 
     public string ScanParallelismHint =>
-        "Number of files processed concurrently during scans. Use 0 for automatic (half of logical CPU count, typically one file per physical core). Increase manually for faster scans on fast storage.";
+        ScanParallelismAutomatic
+            ? "Number of files processed concurrently during scans. Automatic uses half of logical CPU count (typically one file per physical core)."
+            : "Number of files processed concurrently during scans. Increase for faster scans on fast storage.";
 
     public string UseSystemInfoScanExtensionsHint =>
         UseSystemInfoScanExtensions
@@ -81,11 +92,30 @@ public partial class GlobalOptionsViewModel : ObservableObject
     partial void OnUseSystemInfoScanExtensionsChanged(bool value) =>
         OnPropertyChanged(nameof(UseSystemInfoScanExtensionsHint));
 
+    partial void OnScanParallelismAutomaticChanged(bool value)
+    {
+        if (value)
+        {
+            if (TryParseManualScanParallelism(ScanParallelismText, out var manual))
+            {
+                _manualScanParallelism = manual;
+            }
+
+            ScanParallelismText = GlobalOptions.ResolveAutomaticScanParallelism().ToString();
+        }
+        else
+        {
+            ScanParallelismText = _manualScanParallelism.ToString();
+        }
+
+        OnPropertyChanged(nameof(ScanParallelismHint));
+    }
+
     [RelayCommand]
     private void Save()
     {
         if (!TryParseThresholdGb(LargeFileThresholdGb, out var thresholdGb)
-            || !TryParseScanParallelism(ScanParallelismText, out var scanParallelism))
+            || !TryResolveScanParallelismForSave(out var scanParallelism))
         {
             return;
         }
@@ -113,9 +143,11 @@ public partial class GlobalOptionsViewModel : ObservableObject
             return false;
         }
 
-        if (!TryParseScanParallelism(ScanParallelismText, out _))
+        if (!TryResolveScanParallelismForSave(out _))
         {
-            errorMessage = $"Enter scan parallelism between 0 and {GlobalOptions.MaxScanParallelism}, or 0 for automatic.";
+            errorMessage = ScanParallelismAutomatic
+                ? "Unable to resolve automatic scan parallelism."
+                : $"Enter scan parallelism between 1 and {GlobalOptions.MaxScanParallelism}.";
             return false;
         }
 
@@ -140,7 +172,24 @@ public partial class GlobalOptionsViewModel : ObservableObject
         return gigabytes is >= 0.1 and <= 1024;
     }
 
-    private static bool TryParseScanParallelism(string text, out int scanParallelism)
+    private bool TryResolveScanParallelismForSave(out int scanParallelism)
+    {
+        if (ScanParallelismAutomatic)
+        {
+            scanParallelism = GlobalOptions.DefaultScanParallelism;
+            return true;
+        }
+
+        if (!TryParseManualScanParallelism(ScanParallelismText, out scanParallelism))
+        {
+            return false;
+        }
+
+        _manualScanParallelism = scanParallelism;
+        return true;
+    }
+
+    private static bool TryParseManualScanParallelism(string text, out int scanParallelism)
     {
         scanParallelism = 0;
         if (!int.TryParse(text.Trim(), out scanParallelism))
@@ -148,11 +197,13 @@ public partial class GlobalOptionsViewModel : ObservableObject
             return false;
         }
 
-        return scanParallelism is >= 0 and <= GlobalOptions.MaxScanParallelism;
+        return scanParallelism is >= 1 and <= GlobalOptions.MaxScanParallelism;
     }
 
-    private static string FormatScanParallelism(int scanParallelism) =>
-        scanParallelism.ToString();
+    private static string FormatScanParallelismDisplay(bool automatic, int manualValue) =>
+        automatic
+            ? GlobalOptions.ResolveAutomaticScanParallelism().ToString()
+            : manualValue.ToString();
 
     private static double BytesToGigabytes(long bytes) =>
         bytes / (1024d * 1024 * 1024);
