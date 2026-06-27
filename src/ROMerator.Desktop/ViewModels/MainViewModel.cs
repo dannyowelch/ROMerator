@@ -10,6 +10,7 @@ using ROMerator.Core.RomCollections;
 using ROMerator.Core.RomSets;
 using ROMerator.Core.ScanLocations;
 using ROMerator.Core.Scanning;
+using ROMerator.Core.Statistics;
 using ROMerator.Data;
 using ROMerator.Data.Entities;
 using ROMerator.Data.Enums;
@@ -29,6 +30,7 @@ public partial class MainViewModel : ObservableObject
     private readonly PlatformLibraryService _libraryService;
     private readonly RomSetManagementService _romSetManagementService;
     private readonly GlobalOptionsService _globalOptionsService;
+    private readonly CollectionStatisticsService _statisticsService;
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private bool _suppressSlugUpdate;
@@ -57,6 +59,7 @@ public partial class MainViewModel : ObservableObject
         PlatformLibraryService libraryService,
         RomSetManagementService romSetManagementService,
         GlobalOptionsService globalOptionsService,
+        CollectionStatisticsService statisticsService,
         IFolderPicker folderPicker,
         IBulkImportWizardLauncher bulkImportWizardLauncher)
     {
@@ -69,6 +72,7 @@ public partial class MainViewModel : ObservableObject
         _libraryService = libraryService;
         _romSetManagementService = romSetManagementService;
         _globalOptionsService = globalOptionsService;
+        _statisticsService = statisticsService;
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
     }
@@ -484,6 +488,18 @@ public partial class MainViewModel : ObservableObject
         {
             StatusMessage = "Global options saved.";
         }
+    }
+
+    [RelayCommand]
+    private void OpenStatistics()
+    {
+        var viewModel = new StatisticsViewModel(_statisticsService);
+        var window = new StatisticsWindow(viewModel)
+        {
+            Owner = Application.Current.MainWindow
+        };
+
+        window.Show();
     }
 
     [RelayCommand]

@@ -46,11 +46,17 @@
                                Foreground="{StaticResource Brush.Subtext}"
                                Margin="0,4,0,0" />
                 </StackPanel>
-                <Button Grid.Column="1"
-                        Content="Options"
-                        Style="{StaticResource ActionButton}"
-                        VerticalAlignment="Center"
-                        Command="{Binding OpenGlobalOptionsCommand}" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button Content="Statistics"
+                            Style="{StaticResource ActionButton}"
+                            Margin="0,0,8,0"
+                            Command="{Binding OpenStatisticsCommand}" />
+                    <Button Content="Options"
+                            Style="{StaticResource ActionButton}"
+                            Command="{Binding OpenGlobalOptionsCommand}" />
+                </StackPanel>
             </Grid>
         </Border>
 

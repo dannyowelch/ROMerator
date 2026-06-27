@@ -6,6 +6,7 @@ using ROMerator.Core.Platforms;
 using ROMerator.Core.RomCollections;
 using ROMerator.Core.RomSets;
 using ROMerator.Core.Scanning;
+using ROMerator.Core.Statistics;
 using ROMerator.Data;
 using ROMerator.Data.Repositories;
 using ROMerator.Data.Seeding;
@@ -55,6 +56,8 @@ public partial class MainWindow : Window
             globalOptionsService);
         var libraryService = new PlatformLibraryService(gameFileRepository, romSetRepository);
         var romSetManagementService = new RomSetManagementService(romSetRepository, gameFileRepository);
+        var statisticsRepository = new StatisticsRepository(connectionFactory);
+        var statisticsService = new CollectionStatisticsService(statisticsRepository, libraryService);
         var folderPicker = new WindowsFolderPicker();
         platformService.EnsureDefaultPlatformsSeeded();
 
@@ -68,6 +71,7 @@ public partial class MainWindow : Window
             libraryService,
             romSetManagementService,
             globalOptionsService,
+            statisticsService,
             folderPicker,
             new BulkImportWizardLauncher(importService, platformService, folderPicker));
         viewModel.SetDatabasePath(databasePath);

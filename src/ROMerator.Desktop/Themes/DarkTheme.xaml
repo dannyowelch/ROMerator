@@ -394,4 +394,14 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
 
+    <Style x:Key="StatisticsChartCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.Crust}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="4,4,8,4" />
+        <Setter Property="MinHeight" Value="280" />
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+
 </ResourceDictionary>
