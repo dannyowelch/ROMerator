@@ -16,10 +16,6 @@ public interface IStatisticsRepository
 
     IReadOnlyList<LabelCountStats> GetExtensionBreakdown();
 
-    IReadOnlyList<LabelCountStats> GetContainerTypeBreakdown();
-
-    IReadOnlyList<LabelCountStats> GetFileStatusBreakdown();
-
     Sha1DuplicateStats GetFileSha1DuplicateStats();
 
     Sha1DuplicateStats GetInnerSha1DuplicateStats();

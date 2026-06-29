@@ -12,6 +12,11 @@
         Foreground="{StaticResource Brush.Text}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style TargetType="oxy:PlotView">
+            <Setter Property="IsMouseWheelEnabled" Value="False" />
+            <Setter Property="DefaultTrackerTemplate" Value="{StaticResource ChartTrackerTemplate}" />
+            <EventSetter Event="Loaded" Handler="PlotView_OnLoaded" />
+        </Style>
     </Window.Resources>
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -120,11 +125,7 @@
                 </Border>
                 <Border Style="{StaticResource StatisticsChartCardStyle}"
                         Margin="8,0,0,8">
-                    <oxy:PlotView Model="{Binding ContainerTypeChart}" />
-                </Border>
-                <Border Style="{StaticResource StatisticsChartCardStyle}"
-                        Margin="0,0,8,8">
-                    <oxy:PlotView Model="{Binding FileStatusChart}" />
+                    <oxy:PlotView Model="{Binding StorageByExtensionChart}" />
                 </Border>
             </UniformGrid>
         </ScrollViewer>

@@ -31,8 +31,6 @@ public sealed record CollectionStatisticsSnapshot(
     IReadOnlyList<EntityFileStats> CollectionStats,
     IReadOnlyList<EntityFileStats> PlatformStats,
     IReadOnlyList<LabelCountStats> ExtensionBreakdown,
-    IReadOnlyList<LabelCountStats> ContainerTypeBreakdown,
-    IReadOnlyList<LabelCountStats> FileStatusBreakdown,
     IReadOnlyList<PlatformDuplicateSummary> PlatformDuplicateSummaries);
 
 public sealed class CollectionStatisticsService
@@ -74,8 +72,6 @@ public sealed class CollectionStatisticsService
         var collectionStats = _statisticsRepository.GetFileStatsByCollection();
         var platformStats = _statisticsRepository.GetFileStatsByPlatform();
         var extensionBreakdown = _statisticsRepository.GetExtensionBreakdown();
-        var containerTypeBreakdown = _statisticsRepository.GetContainerTypeBreakdown();
-        var fileStatusBreakdown = _statisticsRepository.GetFileStatusBreakdown();
 
         return new CollectionStatisticsSnapshot(
             totalActiveFiles,
@@ -87,8 +83,6 @@ public sealed class CollectionStatisticsService
             collectionStats,
             platformStats,
             extensionBreakdown,
-            containerTypeBreakdown,
-            fileStatusBreakdown,
             platformDuplicateSummaries);
     }
 

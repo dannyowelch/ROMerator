@@ -57,43 +57,6 @@ public sealed class StatisticsRepository(SqliteConnectionFactory connectionFacto
         return ReadLabelCountStats(command);
     }
 
-    public IReadOnlyList<LabelCountStats> GetContainerTypeBreakdown()
-    {
-        using var connection = connectionFactory.CreateConnection();
-        connection.Open();
-
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT container_type AS label,
-                   COUNT(*) AS count,
-                   COALESCE(SUM(size), 0) AS total_bytes
-            FROM files
-            WHERE status = 'active'
-            GROUP BY container_type
-            ORDER BY count DESC, container_type COLLATE NOCASE;
-            """;
-
-        return ReadLabelCountStats(command);
-    }
-
-    public IReadOnlyList<LabelCountStats> GetFileStatusBreakdown()
-    {
-        using var connection = connectionFactory.CreateConnection();
-        connection.Open();
-
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT status AS label,
-                   COUNT(*) AS count,
-                   COALESCE(SUM(size), 0) AS total_bytes
-            FROM files
-            GROUP BY status
-            ORDER BY count DESC, status COLLATE NOCASE;
-            """;
-
-        return ReadLabelCountStats(command);
-    }
-
     public Sha1DuplicateStats GetFileSha1DuplicateStats()
     {
         using var connection = connectionFactory.CreateConnection();

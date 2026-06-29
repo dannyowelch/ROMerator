@@ -51,10 +51,7 @@ public partial class StatisticsViewModel : ObservableObject
     private PlotModel? _extensionChart;
 
     [ObservableProperty]
-    private PlotModel? _containerTypeChart;
-
-    [ObservableProperty]
-    private PlotModel? _fileStatusChart;
+    private PlotModel? _storageByExtensionChart;
 
     [ObservableProperty]
     private PlotModel? _duplicateKindChart;
@@ -202,17 +199,14 @@ public partial class StatisticsViewModel : ObservableObject
                 .Select(item => (item.Label, (double)item.Count))
                 .ToList());
 
-        ContainerTypeChart = StatisticsChartBuilder.CreatePieChart(
-            "Files by container type",
-            snapshot.ContainerTypeBreakdown
-                .Select(item => (item.Label, (double)item.Count))
-                .ToList());
-
-        FileStatusChart = StatisticsChartBuilder.CreatePieChart(
-            "Files by status",
-            snapshot.FileStatusBreakdown
-                .Select(item => (item.Label, (double)item.Count))
-                .ToList());
+        StorageByExtensionChart = StatisticsChartBuilder.CreatePieChart(
+            "Storage by extension",
+            snapshot.ExtensionBreakdown
+                .OrderByDescending(item => item.TotalBytes)
+                .ThenBy(item => item.Label, StringComparer.OrdinalIgnoreCase)
+                .Select(item => (item.Label, item.TotalBytes / 1_073_741_824.0))
+                .ToList(),
+            trackerFormatString: "{1}: {2:0.#} GB ({3:P1})");
 
         DuplicateKindChart = StatisticsChartBuilder.CreateHorizontalBarChart(
             "Duplicates by kind",

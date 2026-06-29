@@ -108,7 +108,8 @@ public static class StatisticsChartBuilder
     public static PlotModel CreatePieChart(
         string title,
         IReadOnlyList<(string Label, double Value)> items,
-        int maxItems = 8)
+        int maxItems = 8,
+        string? trackerFormatString = null)
     {
         var plotModel = CreateBasePlotModel(title);
         var pieSeries = new PieSeries
@@ -120,7 +121,9 @@ public static class StatisticsChartBuilder
             TextColor = Text,
             Stroke = Border,
             InsideLabelFormat = null,
-            OutsideLabelFormat = "{2:0.#}%"
+            OutsideLabelFormat = "{2:0.#}%",
+            TrackerFormatString = trackerFormatString ?? "{1}: {2:0} ({3:P1})",
+            RenderInLegend = false
         };
 
         var slice = items.Take(maxItems).ToList();
@@ -130,17 +133,20 @@ public static class StatisticsChartBuilder
             slice.Add(("Other", remainder));
         }
 
+        var legendEntries = new List<(string Label, OxyColor Color)>(slice.Count);
         for (var index = 0; index < slice.Count; index++)
         {
             var item = slice[index];
+            var color = SeriesPalette[index % SeriesPalette.Length];
             pieSeries.Slices.Add(new PieSlice(item.Label, item.Value)
             {
-                Fill = SeriesPalette[index % SeriesPalette.Length]
+                Fill = color
             });
+            legendEntries.Add((item.Label, color));
         }
 
         plotModel.Series.Add(pieSeries);
-        ApplyLegend(plotModel);
+        ApplyPieChartLegend(plotModel, legendEntries);
         return plotModel;
     }
 
@@ -196,7 +202,9 @@ public static class StatisticsChartBuilder
             TextColor = Text,
             TicklineColor = Border,
             AxislineColor = Border,
-            FontSize = 11
+            FontSize = 11,
+            IsZoomEnabled = false,
+            IsPanEnabled = false
         };
     }
 
@@ -212,7 +220,9 @@ public static class StatisticsChartBuilder
             Title = title,
             TitleColor = Muted,
             MinimumPadding = 0,
-            AbsoluteMinimum = 0
+            AbsoluteMinimum = 0,
+            IsZoomEnabled = false,
+            IsPanEnabled = false
         };
 
         if (reserveOutsideLabelSpace)
@@ -265,11 +275,34 @@ public static class StatisticsChartBuilder
 
     private static void ApplyLegend(PlotModel plotModel)
     {
-        plotModel.Legends.Add(new Legend
+        plotModel.Legends.Add(CreateLegend());
+    }
+
+    private static void ApplyPieChartLegend(PlotModel plotModel, IReadOnlyList<(string Label, OxyColor Color)> entries)
+    {
+        plotModel.PlotMargins = new OxyThickness(20, 28, 160, 44);
+
+        foreach (var entry in entries)
+        {
+            plotModel.Series.Add(new LegendSwatchSeries(entry.Label, entry.Color));
+        }
+
+        plotModel.Legends.Add(CreateLegend(LegendPlacement.Outside, LegendPosition.RightTop));
+    }
+
+    private static Legend CreateLegend(
+        LegendPlacement placement = LegendPlacement.Inside,
+        LegendPosition position = LegendPosition.RightTop)
+    {
+        return new Legend
         {
             LegendTextColor = Text,
             LegendBorder = Border,
-            LegendBackground = PlotArea
-        });
+            LegendBackground = PlotArea,
+            LegendPlacement = placement,
+            LegendPosition = position,
+            LegendOrientation = LegendOrientation.Vertical,
+            LegendFontSize = 11
+        };
     }
 }
