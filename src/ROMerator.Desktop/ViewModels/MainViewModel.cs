@@ -14,6 +14,7 @@ using ROMerator.Core.Statistics;
 using ROMerator.Data;
 using ROMerator.Data.Entities;
 using ROMerator.Data.Enums;
+using ROMerator.Desktop.Collections;
 using ROMerator.Desktop.Services;
 using ROMerator.Desktop.Views;
 
@@ -46,6 +47,14 @@ public partial class MainViewModel : ObservableObject
     private IReadOnlyList<PlatformLibraryEntry>? _libraryCache;
     private bool _libraryShowPlatformColumn;
     private int _libraryLoadGeneration;
+    private int _libraryFilterGeneration;
+    private readonly Dictionary<long, CollectionLibraryCache> _collectionLibraryCaches = new();
+    private readonly UiThrottler _collectionScanProgressThrottler = new(TimeSpan.FromMilliseconds(200));
+    private readonly UiThrottler _platformScanProgressThrottler = new(TimeSpan.FromMilliseconds(200));
+
+    private sealed record CollectionLibraryCache(
+        IReadOnlyList<PlatformLibraryEntry> Entries,
+        bool IncludeMissing);
 
     private sealed record EntityScanProgress(string StatusText, bool IsIndeterminate, double ProgressValue);
 
@@ -89,7 +98,7 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<PlatformPickerItem> CollectionMappedPlatformOptions { get; } = [];
 
-    public ObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
+    public BulkObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
 
     public ObservableCollection<CollectionSetMemberViewModel> CollectionSetMembers { get; } = [];
 
@@ -1032,7 +1041,9 @@ public partial class MainViewModel : ObservableObject
         string collectionName,
         CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(update => UpdateCollectionScanProgress(collectionId, update));
+        var progress = new BackgroundProgress<ScanProgress>(
+            update => _collectionScanProgressThrottler.Post(
+                () => UpdateCollectionScanProgress(collectionId, update)));
         return await _scanService.ScanCollectionAsync(collectionId, progress, cancellationToken);
     }
 
@@ -1041,7 +1052,9 @@ public partial class MainViewModel : ObservableObject
         string platformName,
         CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(update => UpdatePlatformScanProgress(platformId, update));
+        var progress = new BackgroundProgress<ScanProgress>(
+            update => _platformScanProgressThrottler.Post(
+                () => UpdatePlatformScanProgress(platformId, update)));
         return await _scanService.ScanPlatformAsync(platformId, progress, cancellationToken);
     }
 
@@ -1301,30 +1314,44 @@ public partial class MainViewModel : ObservableObject
         var token = loadCancellation.Token;
         var loadGeneration = ++_libraryLoadGeneration;
 
-        ClearLibrarySelectionState();
-        CollectionSummaryText = "Loading library...";
+        await UiThread.RunAsync(() =>
+        {
+            ClearLibrarySelectionState();
+            CollectionSummaryText = "Loading library...";
+        });
 
         try
         {
-            IReadOnlyList<PlatformLibraryEntry>? loadedEntries = null;
-            var showPlatformColumn = false;
+            var request = await UiThread.RunAsync(CaptureLibraryLoadRequest);
 
-            if (IsPlatformEditing && PlatformEditorId != 0)
+            IReadOnlyList<PlatformLibraryEntry>? loadedEntries = null;
+            var showPlatformColumn = request.ShowPlatformColumn;
+
+            if (request.PlatformId is long platformId)
             {
-                var platformId = PlatformEditorId;
-                var includeMissing = CollectionIncludeMissing;
-                showPlatformColumn = true;
                 loadedEntries = await Task.Run(
-                    () => _libraryService.LoadPlatformLibrary(platformId, includeMissing),
-                    token).ConfigureAwait(true);
+                    () => _libraryService.LoadPlatformLibrary(platformId, request.IncludeMissing),
+                    token);
             }
-            else if (IsCollectionEditing && CollectionEditorId != 0)
+            else if (request.CollectionId is long collectionId)
             {
-                var collectionId = CollectionEditorId;
-                var includeMissing = CollectionIncludeMissing;
-                loadedEntries = await Task.Run(
-                    () => _libraryService.LoadCollectionLibrary(collectionId, includeMissing),
-                    token).ConfigureAwait(true);
+                if (request.UseCachedCollectionLibrary
+                    && _collectionLibraryCaches.TryGetValue(collectionId, out var cached))
+                {
+                    loadedEntries = cached.Entries;
+                }
+                else
+                {
+                    loadedEntries = await Task.Run(
+                        () => _libraryService.LoadCollectionLibrary(collectionId, request.IncludeMissing),
+                        token);
+                    if (loadedEntries is not null)
+                    {
+                        _collectionLibraryCaches[collectionId] = new CollectionLibraryCache(
+                            loadedEntries,
+                            request.IncludeMissing);
+                    }
+                }
             }
 
             if (token.IsCancellationRequested || loadGeneration != _libraryLoadGeneration)
@@ -1334,56 +1361,137 @@ public partial class MainViewModel : ObservableObject
 
             if (loadedEntries is null)
             {
-                _libraryCache = null;
-                CollectionSummaryText = string.Empty;
+                await UiThread.RunAsync(() =>
+                {
+                    _libraryCache = null;
+                    CollectionSummaryText = string.Empty;
+                });
                 return;
             }
 
             _libraryCache = loadedEntries;
             _libraryShowPlatformColumn = showPlatformColumn;
-            ApplyLibraryFilters();
+            await ApplyLibraryFiltersAsync(loadGeneration);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception ex)
         {
-            _libraryCache = null;
-            CollectionSummaryText = string.Empty;
-            StatusMessage = ex.Message;
-            MessageBox.Show(ex.Message, "Load Library", MessageBoxButton.OK, MessageBoxImage.Warning);
+            await UiThread.RunAsync(() =>
+            {
+                _libraryCache = null;
+                CollectionSummaryText = string.Empty;
+                StatusMessage = ex.Message;
+                MessageBox.Show(ex.Message, "Load Library", MessageBoxButton.OK, MessageBoxImage.Warning);
+            });
         }
     }
 
+    private LibraryLoadRequest CaptureLibraryLoadRequest()
+    {
+        if (IsPlatformEditing && PlatformEditorId != 0)
+        {
+            return new LibraryLoadRequest(
+                PlatformId: PlatformEditorId,
+                CollectionId: null,
+                IncludeMissing: CollectionIncludeMissing,
+                ShowPlatformColumn: true,
+                UseCachedCollectionLibrary: false);
+        }
+
+        if (IsCollectionEditing && CollectionEditorId != 0)
+        {
+            var collectionId = CollectionEditorId;
+            var includeMissing = CollectionIncludeMissing;
+            var useCache = !IsCollectionScanning(collectionId)
+                && _collectionLibraryCaches.TryGetValue(collectionId, out var cached)
+                && cached.IncludeMissing == includeMissing;
+
+            return new LibraryLoadRequest(
+                PlatformId: null,
+                CollectionId: collectionId,
+                IncludeMissing: includeMissing,
+                ShowPlatformColumn: false,
+                UseCachedCollectionLibrary: useCache);
+        }
+
+        return new LibraryLoadRequest(null, null, false, false, false);
+    }
+
+    private bool IsCollectionScanning(long collectionId) =>
+        GetCollectionListItem(collectionId)?.ScanStatus == PlatformScanStatus.Scanning;
+
+    private sealed record LibraryLoadRequest(
+        long? PlatformId,
+        long? CollectionId,
+        bool IncludeMissing,
+        bool ShowPlatformColumn,
+        bool UseCachedCollectionLibrary);
+
     private void ApplyLibraryFilters()
+    {
+        _ = ApplyLibraryFiltersAsync(_libraryLoadGeneration);
+    }
+
+    private async Task ApplyLibraryFiltersAsync(int loadGeneration)
     {
         if (_libraryCache is null)
         {
             return;
         }
 
-        var filtered = _libraryService.FilterLibrary(
-            _libraryCache,
-            CollectionSearchText,
-            CollectionDuplicatesOnly);
+        var filterGeneration = ++_libraryFilterGeneration;
+        var filterRequest = await UiThread.RunAsync(CaptureLibraryFilterRequest);
 
-        ClearLibrarySelectionState();
-        PopulateLibraryEntries(filtered, _libraryShowPlatformColumn);
-    }
-
-    private void PopulateLibraryEntries(IReadOnlyList<PlatformLibraryEntry> entries, bool showPlatformColumn)
-    {
-        foreach (var entry in entries)
+        var prepared = await Task.Run(() =>
         {
-            CollectionEntries.Add(CollectionEntryViewModel.FromEntry(entry, showPlatformColumn));
+            var filtered = _libraryService.FilterLibrary(
+                filterRequest.Cache,
+                filterRequest.SearchText,
+                filterRequest.DuplicatesOnly);
+            var summary = _libraryService.Summarize(filtered);
+            var viewModels = filtered
+                .Select(entry => CollectionEntryViewModel.FromEntry(entry, filterRequest.ShowPlatformColumn))
+                .ToList();
+            return (summary, viewModels);
+        });
+
+        if (filterGeneration != _libraryFilterGeneration || loadGeneration != _libraryLoadGeneration)
+        {
+            return;
         }
 
-        var summary = _libraryService.Summarize(entries);
-        CollectionSummaryText =
-            $"{summary.TotalCount} ROM(s) shown | {summary.ContainerHashDuplicateCount} container duplicate(s) | " +
-            $"{summary.InnerHashDuplicateCount} content duplicate(s) | " +
-            $"{summary.SimilarFilenameDuplicateCount} similar title(s)";
+        await UiThread.RunAsync(() =>
+        {
+            if (filterGeneration != _libraryFilterGeneration || loadGeneration != _libraryLoadGeneration)
+            {
+                return;
+            }
+
+            ClearLibrarySelectionState();
+            CollectionEntries.ReplaceAll(prepared.viewModels);
+            CollectionSummaryText =
+                $"{prepared.summary.TotalCount} ROM(s) shown | {prepared.summary.ContainerHashDuplicateCount} container duplicate(s) | " +
+                $"{prepared.summary.InnerHashDuplicateCount} content duplicate(s) | " +
+                $"{prepared.summary.SimilarFilenameDuplicateCount} similar title(s)";
+        });
     }
+
+    private LibraryFilterRequest CaptureLibraryFilterRequest()
+    {
+        return new LibraryFilterRequest(
+            _libraryCache!,
+            CollectionSearchText,
+            CollectionDuplicatesOnly,
+            _libraryShowPlatformColumn);
+    }
+
+    private sealed record LibraryFilterRequest(
+        IReadOnlyList<PlatformLibraryEntry> Cache,
+        string SearchText,
+        bool DuplicatesOnly,
+        bool ShowPlatformColumn);
 
     private void ClearLibrarySelectionState()
     {
@@ -1932,6 +2040,11 @@ public partial class MainViewModel : ObservableObject
 
     private void SetCollectionScanStatus(long collectionId, PlatformScanStatus status)
     {
+        if (status == PlatformScanStatus.Scanning)
+        {
+            _collectionLibraryCaches.Remove(collectionId);
+        }
+
         var collection = GetCollectionListItem(collectionId);
         if (collection is not null)
         {

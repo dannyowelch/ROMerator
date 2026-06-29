@@ -298,6 +298,20 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             return new Dictionary<long, string>();
         }
 
+        var results = new Dictionary<long, string>();
+        foreach (var batch in SqliteBatchHelper.Chunk(containerFileIds))
+        {
+            foreach (var pair in QueryPrimaryArchiveEntrySha1ByContainerFileIds(batch))
+            {
+                results[pair.Key] = pair.Value;
+            }
+        }
+
+        return results;
+    }
+
+    private Dictionary<long, string> QueryPrimaryArchiveEntrySha1ByContainerFileIds(IReadOnlyList<long> containerFileIds)
+    {
         var parameterNames = containerFileIds.Select((_, index) => $"$containerFileId{index}").ToList();
 
         using var connection = connectionFactory.CreateConnection();

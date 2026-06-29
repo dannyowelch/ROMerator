@@ -166,6 +166,19 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
             return membersBySetId;
         }
 
+        foreach (var batch in SqliteBatchHelper.Chunk(setIds))
+        {
+            foreach (var pair in QueryMemberDetailsBySetIds(batch))
+            {
+                membersBySetId[pair.Key] = pair.Value;
+            }
+        }
+
+        return membersBySetId;
+    }
+
+    private Dictionary<long, IReadOnlyList<RomSetMemberDetail>> QueryMemberDetailsBySetIds(IReadOnlyList<long> setIds)
+    {
         var mutableMembers = setIds.ToDictionary(id => id, _ => new List<RomSetMemberDetail>());
         var parameterNames = setIds.Select((_, index) => $"$setId{index}").ToList();
 
@@ -206,12 +219,9 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
             });
         }
 
-        foreach (var pair in mutableMembers)
-        {
-            membersBySetId[pair.Key] = pair.Value;
-        }
-
-        return membersBySetId;
+        return mutableMembers.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<RomSetMemberDetail>)pair.Value);
     }
 
     private static void DeleteAutoCollectionPlatformSets(
@@ -335,7 +345,7 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
         command.ExecuteNonQuery();
     }
 
-    private static Dictionary<long, IReadOnlyList<RomSetMemberInfo>> LoadMembers(
+    private Dictionary<long, IReadOnlyList<RomSetMemberInfo>> LoadMembers(
         SqliteConnection connection,
         IReadOnlyList<long> setIds)
     {
@@ -345,6 +355,21 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
             return membersBySetId;
         }
 
+        foreach (var batch in SqliteBatchHelper.Chunk(setIds))
+        {
+            foreach (var pair in LoadMembersBatch(connection, batch))
+            {
+                membersBySetId[pair.Key] = pair.Value;
+            }
+        }
+
+        return membersBySetId;
+    }
+
+    private static Dictionary<long, IReadOnlyList<RomSetMemberInfo>> LoadMembersBatch(
+        SqliteConnection connection,
+        IReadOnlyList<long> setIds)
+    {
         var mutableMembers = setIds.ToDictionary(id => id, _ => new List<RomSetMemberInfo>());
         var parameterNames = setIds.Select((_, index) => $"$setId{index}").ToList();
 
@@ -372,12 +397,9 @@ public sealed class RomSetRepository(SqliteConnectionFactory connectionFactory) 
             });
         }
 
-        foreach (var pair in mutableMembers)
-        {
-            membersBySetId[pair.Key] = pair.Value;
-        }
-
-        return membersBySetId;
+        return mutableMembers.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<RomSetMemberInfo>)pair.Value);
     }
 
     private static RomSetType ParseSetType(string value) => value switch
