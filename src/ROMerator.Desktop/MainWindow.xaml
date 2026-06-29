@@ -290,10 +290,22 @@
                                     <RowDefinition Height="160" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0"
-                                           Text="{Binding CollectionSummaryText}"
-                                           Foreground="{StaticResource Brush.Subtext}"
-                                           Margin="0,0,0,8" />
+                                <Grid Grid.Row="0" Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding CollectionSummaryText}"
+                                               Foreground="{StaticResource Brush.Subtext}"
+                                               Visibility="{Binding IsLibraryLoading, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Visibility="{Binding IsLibraryLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <ProgressBar Width="160"
+                                                     Height="6"
+                                                     IsIndeterminate="True"
+                                                     VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding CollectionSummaryText}"
+                                                   Foreground="{StaticResource Brush.Subtext}"
+                                                   Margin="12,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
 
                                 <DockPanel Grid.Row="1" Margin="0,0,0,8">
                                     <Button DockPanel.Dock="Right"
@@ -341,75 +353,96 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
 
-                                <DataGrid x:Name="CollectionDataGrid"
-                                          Grid.Row="3"
-                                          ItemsSource="{Binding CollectionEntries}"
-                                          SelectedItem="{Binding SelectedCollectionEntry}"
-                                          SelectionChanged="CollectionDataGrid_OnSelectionChanged"
-                                          SelectionMode="Extended"
-                                          AutoGenerateColumns="False"
-                                          IsReadOnly="True"
-                                          CanUserAddRows="False"
-                                          CanUserDeleteRows="False"
-                                          HeadersVisibility="Column"
-                                          EnableRowVirtualization="True"
-                                          EnableColumnVirtualization="True">
-                                    <DataGrid.RowStyle>
-                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DuplicateKind}"
-                                                             Value="{x:Static collection:DuplicateKind.ContainerHash}">
-                                                    <Setter Property="Background"
-                                                            Value="{StaticResource Brush.DuplicateContainerHash}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding DuplicateKind}"
-                                                             Value="{x:Static collection:DuplicateKind.InnerHash}">
-                                                    <Setter Property="Background"
-                                                            Value="{StaticResource Brush.DuplicateInnerHash}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding DuplicateKind}"
-                                                             Value="{x:Static collection:DuplicateKind.SimilarFilename}">
-                                                    <Setter Property="Background"
-                                                            Value="{StaticResource Brush.DuplicateSimilarTitle}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DataGrid.RowStyle>
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Title"
-                                                            Binding="{Binding GameTitle}"
-                                                            Width="180" />
-                                        <DataGridTextColumn Header="Filename"
-                                                            Binding="{Binding Filename}"
-                                                            Width="160" />
-                                        <DataGridTextColumn Header="Size"
-                                                            Binding="{Binding SizeDisplay}"
-                                                            Width="80" />
-                                        <DataGridTextColumn Header="Type"
-                                                            Binding="{Binding ContainerDisplay}"
-                                                            Width="100" />
-                                        <DataGridTextColumn Binding="{Binding SourceDisplay}"
-                                                            Width="140">
-                                            <DataGridTextColumn.HeaderTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding DataContext.LibrarySourceColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
-                                                </DataTemplate>
-                                            </DataGridTextColumn.HeaderTemplate>
-                                        </DataGridTextColumn>
-                                        <DataGridTextColumn Header="Status"
-                                                            Binding="{Binding StatusDisplay}"
-                                                            Width="70" />
-                                        <DataGridTextColumn Header="Duplicate"
-                                                            Binding="{Binding DuplicateLabel}"
-                                                            Width="130" />
-                                        <DataGridTextColumn Header="SHA-1"
-                                                            Binding="{Binding Sha1Display}"
-                                                            Width="220" />
-                                        <DataGridTextColumn Header="Path"
-                                                            Binding="{Binding AbsolutePath}"
-                                                            Width="*" />
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                                <Grid Grid.Row="3">
+                                    <DataGrid x:Name="CollectionDataGrid"
+                                              ItemsSource="{Binding CollectionEntries}"
+                                              SelectedItem="{Binding SelectedCollectionEntry}"
+                                              SelectionChanged="CollectionDataGrid_OnSelectionChanged"
+                                              SelectionMode="Extended"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True"
+                                              CanUserAddRows="False"
+                                              CanUserDeleteRows="False"
+                                              HeadersVisibility="Column"
+                                              EnableRowVirtualization="True"
+                                              EnableColumnVirtualization="True">
+                                        <DataGrid.RowStyle>
+                                            <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DuplicateKind}"
+                                                                 Value="{x:Static collection:DuplicateKind.ContainerHash}">
+                                                        <Setter Property="Background"
+                                                                Value="{StaticResource Brush.DuplicateContainerHash}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DuplicateKind}"
+                                                                 Value="{x:Static collection:DuplicateKind.InnerHash}">
+                                                        <Setter Property="Background"
+                                                                Value="{StaticResource Brush.DuplicateInnerHash}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding DuplicateKind}"
+                                                                 Value="{x:Static collection:DuplicateKind.SimilarFilename}">
+                                                        <Setter Property="Background"
+                                                                Value="{StaticResource Brush.DuplicateSimilarTitle}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DataGrid.RowStyle>
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Title"
+                                                                Binding="{Binding GameTitle}"
+                                                                Width="180" />
+                                            <DataGridTextColumn Header="Filename"
+                                                                Binding="{Binding Filename}"
+                                                                Width="160" />
+                                            <DataGridTextColumn Header="Size"
+                                                                Binding="{Binding SizeDisplay}"
+                                                                Width="80" />
+                                            <DataGridTextColumn Header="Type"
+                                                                Binding="{Binding ContainerDisplay}"
+                                                                Width="100" />
+                                            <DataGridTextColumn Binding="{Binding SourceDisplay}"
+                                                                Width="140">
+                                                <DataGridTextColumn.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding DataContext.LibrarySourceColumnHeader, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                                                    </DataTemplate>
+                                                </DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Header="Status"
+                                                                Binding="{Binding StatusDisplay}"
+                                                                Width="70" />
+                                            <DataGridTextColumn Header="Duplicate"
+                                                                Binding="{Binding DuplicateLabel}"
+                                                                Width="130" />
+                                            <DataGridTextColumn Header="SHA-1"
+                                                                Binding="{Binding Sha1Display}"
+                                                                Width="220" />
+                                            <DataGridTextColumn Header="Path"
+                                                                Binding="{Binding AbsolutePath}"
+                                                                Width="*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+
+                                    <Border Background="{StaticResource Brush.Mantle}"
+                                            Opacity="0.88"
+                                            CornerRadius="4"
+                                            Visibility="{Binding IsLibraryLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <StackPanel VerticalAlignment="Center"
+                                                    HorizontalAlignment="Center">
+                                            <ProgressBar Width="220"
+                                                         Height="8"
+                                                         IsIndeterminate="True" />
+                                            <TextBlock Text="Loading items..."
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,14,0,0" />
+                                            <TextBlock Text="Large libraries may take a moment."
+                                                       Style="{StaticResource MutedText}"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,6,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
 
                                 <DockPanel Grid.Row="4" Margin="0,8,0,8"
                                            Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -517,6 +550,8 @@
                                                   CanUserAddRows="False"
                                                   CanUserDeleteRows="False"
                                                   HeadersVisibility="Column"
+                                                  EnableRowVirtualization="True"
+                                                  EnableColumnVirtualization="True"
                                                   MinHeight="100"
                                                   MaxHeight="180"
                                                   Margin="0,0,0,16">
@@ -557,6 +592,8 @@
                                                   CanUserAddRows="False"
                                                   CanUserDeleteRows="False"
                                                   HeadersVisibility="Column"
+                                                  EnableRowVirtualization="True"
+                                                  EnableColumnVirtualization="True"
                                                   MinHeight="100"
                                                   MaxHeight="220"
                                                   Margin="0,0,0,12"

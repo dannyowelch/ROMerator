@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Collection;
@@ -48,6 +49,7 @@ public partial class MainViewModel : ObservableObject
     private bool _libraryShowPlatformColumn;
     private int _libraryLoadGeneration;
     private int _libraryFilterGeneration;
+    private int _collectionFolderMappingGeneration;
     private readonly Dictionary<long, CollectionLibraryCache> _collectionLibraryCaches = new();
     private readonly UiThrottler _collectionScanProgressThrottler = new(TimeSpan.FromMilliseconds(200));
     private readonly UiThrottler _platformScanProgressThrottler = new(TimeSpan.FromMilliseconds(200));
@@ -57,6 +59,27 @@ public partial class MainViewModel : ObservableObject
         bool IncludeMissing);
 
     private sealed record EntityScanProgress(string StatusText, bool IsIndeterminate, double ProgressValue);
+
+    private sealed record CollectionFolderMappingSnapshot(
+        IReadOnlyList<MappedFolderSnapshot> MappedFolders,
+        IReadOnlyList<UnmappedFolderSnapshot> UnmappedFolders,
+        string? ErrorMessage);
+
+    private sealed record MappedFolderSnapshot(
+        long Id,
+        long CollectionId,
+        long PlatformId,
+        string PlatformName,
+        string RelativeFolderPath,
+        int Priority,
+        bool Enabled,
+        ScanLocationTierHint TierHint);
+
+    private sealed record UnmappedFolderSnapshot(
+        string FolderName,
+        string FolderPath,
+        long? SuggestedPlatformId,
+        string MatchStatus);
 
     public MainViewModel(
         PlatformService platformService,
@@ -90,9 +113,9 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<PlatformListItemViewModel> Platforms { get; } = [];
 
-    public ObservableCollection<CollectionPlatformFolderViewModel> CollectionPlatformFolders { get; } = [];
+    public BulkObservableCollection<CollectionPlatformFolderViewModel> CollectionPlatformFolders { get; } = [];
 
-    public ObservableCollection<CollectionUnmappedFolderViewModel> CollectionUnmappedFolders { get; } = [];
+    public BulkObservableCollection<CollectionUnmappedFolderViewModel> CollectionUnmappedFolders { get; } = [];
 
     public ObservableCollection<PlatformPickerItem> CollectionPlatformOptions { get; } = [];
 
@@ -189,6 +212,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _collectionSummaryText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLibraryLoading;
 
     [ObservableProperty]
     private string _collectionSearchText = string.Empty;
@@ -454,7 +480,7 @@ public partial class MainViewModel : ObservableObject
         RefreshCollectionFoldersCommand.NotifyCanExecuteChanged();
         if (IsCollectionEditing && CollectionEditorId != 0)
         {
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
         }
     }
 
@@ -708,7 +734,7 @@ public partial class MainViewModel : ObservableObject
                 CollectionEditorEnabled);
 
             RefreshCollectionList(selectId: CollectionEditorId);
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
             StatusMessage = $"Saved collection '{CollectionEditorName}'";
         }
         catch (Exception ex)
@@ -776,7 +802,7 @@ public partial class MainViewModel : ObservableObject
             var preview = _folderSyncService.BuildPreview(CollectionEditorId, CollectionEditorRootPath);
             if (preview.MissingMappings.Count == 0 && preview.NewFolders.Count == 0)
             {
-                LoadCollectionFolderMappings(CollectionEditorId);
+                ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
                 StatusMessage = "Folder list is up to date.";
                 return;
             }
@@ -792,7 +818,7 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
             StatusMessage = BuildCollectionFolderSyncMessage(result);
         }
         catch (Exception ex)
@@ -1258,22 +1284,14 @@ public partial class MainViewModel : ObservableObject
         LoadPlatformScanExtensions(platform);
         _suppressSlugUpdate = false;
 
-        var collectionNames = _collectionService.GetFoldersForPlatform(platformId)
-            .Select(folder => _collectionService.GetCollection(folder.CollectionId)?.Name)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct()
-            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        PlatformCollectionsSummary = collectionNames.Count == 0
-            ? "This platform is not mapped in any collection yet. Use Import Collection to add one."
-            : string.Join(", ", collectionNames);
+        PlatformCollectionsSummary = string.Empty;
 
         LibrarySourceColumnHeader = "Collection";
         SelectedDetailTabIndex = 0;
         RefreshLibrary();
         NotifyScanCommandStates();
         StatusMessage = $"Editing platform '{platform.Name}'";
+        SchedulePlatformCollectionsSummaryLoad(platformId);
     }
 
     private void LoadCollectionIntoEditor(long collectionId)
@@ -1290,13 +1308,209 @@ public partial class MainViewModel : ObservableObject
         CollectionEditorRootPath = collection.RootPath;
         CollectionEditorDescription = collection.Description;
         CollectionEditorEnabled = collection.Enabled;
-        LoadCollectionFolderMappings(collectionId);
+        CollectionFolderMappingSummary = "Loading folders...";
 
         LibrarySourceColumnHeader = "Platform";
         SelectedDetailTabIndex = 0;
         RefreshLibrary();
         NotifyScanCommandStates();
         StatusMessage = $"Editing collection '{collection.Name}'";
+        ScheduleCollectionFolderMappingsLoad(collectionId);
+    }
+
+    private void SchedulePlatformCollectionsSummaryLoad(long platformId)
+    {
+        _ = UiThread.RunAsync(() =>
+        {
+            if (PlatformEditorId != platformId || !IsPlatformEditing)
+            {
+                return;
+            }
+
+            var collectionNames = _collectionService.GetFoldersForPlatform(platformId)
+                .Select(folder => _collectionService.GetCollection(folder.CollectionId)?.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct()
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (PlatformEditorId != platformId || !IsPlatformEditing)
+            {
+                return;
+            }
+
+            PlatformCollectionsSummary = collectionNames.Count == 0
+                ? "This platform is not mapped in any collection yet. Use Import Collection to add one."
+                : string.Join(", ", collectionNames);
+        }, DispatcherPriority.Background);
+    }
+
+    private void ScheduleCollectionFolderMappingsLoad(long collectionId)
+    {
+        _ = LoadCollectionFolderMappingsAsync(collectionId);
+    }
+
+    private async Task LoadCollectionFolderMappingsAsync(long collectionId)
+    {
+        var generation = ++_collectionFolderMappingGeneration;
+        var rootPath = CollectionEditorRootPath;
+
+        CollectionFolderMappingSnapshot snapshot;
+        try
+        {
+            snapshot = await Task.Run(() => BuildCollectionFolderMappingSnapshot(collectionId, rootPath));
+        }
+        catch (Exception ex)
+        {
+            await UiThread.RunAsync(() =>
+            {
+                if (generation != _collectionFolderMappingGeneration
+                    || CollectionEditorId != collectionId
+                    || !IsCollectionEditing)
+                {
+                    return;
+                }
+
+                CollectionFolderMappingSummary = "Failed to load folders.";
+                StatusMessage = ex.Message;
+            });
+            return;
+        }
+
+        await UiThread.RunAsync(() =>
+        {
+            if (generation != _collectionFolderMappingGeneration
+                || CollectionEditorId != collectionId
+                || !IsCollectionEditing)
+            {
+                return;
+            }
+
+            ApplyCollectionFolderMappingSnapshot(snapshot);
+        });
+    }
+
+    private CollectionFolderMappingSnapshot BuildCollectionFolderMappingSnapshot(long collectionId, string rootPath)
+    {
+        var platforms = _platformService.GetAllPlatforms();
+        var platformNames = platforms.ToDictionary(platform => platform.Id, platform => platform.Name);
+
+        var mappedFolders = _collectionService.GetPlatformFolders(collectionId)
+            .Select(folder => new MappedFolderSnapshot(
+                folder.Id,
+                folder.CollectionId,
+                folder.PlatformId,
+                platformNames.GetValueOrDefault(folder.PlatformId, $"Platform {folder.PlatformId}"),
+                folder.RelativeFolderPath,
+                folder.Priority,
+                folder.Enabled,
+                folder.TierHint))
+            .ToList();
+
+        var unmappedFolders = new List<UnmappedFolderSnapshot>();
+        string? errorMessage = null;
+
+        if (!string.IsNullOrWhiteSpace(rootPath) && Directory.Exists(rootPath))
+        {
+            _collectionService.ReconcileUnmappedFoldersFromDisk(collectionId, rootPath);
+
+            var storedUnmappedPaths = _collectionService.GetUnmappedFolders(collectionId)
+                .Select(folder => folder.RelativeFolderPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var mappedRelativePaths = mappedFolders
+                .Select(folder => folder.RelativeFolderPath)
+                .ToList();
+
+            try
+            {
+                unmappedFolders = _importService
+                    .BuildUnmappedFolderPreview(rootPath, mappedRelativePaths)
+                    .Where(item => storedUnmappedPaths.Contains(item.FolderName))
+                    .Select(item => new UnmappedFolderSnapshot(
+                        item.FolderName,
+                        item.FolderPath,
+                        item.SuggestedPlatformId,
+                        BuildUnmappedFolderMatchStatus(item)))
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+        }
+
+        return new CollectionFolderMappingSnapshot(mappedFolders, unmappedFolders, errorMessage);
+    }
+
+    private void ApplyCollectionFolderMappingSnapshot(CollectionFolderMappingSnapshot snapshot)
+    {
+        BuildCollectionPlatformOptions();
+
+        var mappedPlatformOptionsById = CollectionMappedPlatformOptions
+            .Where(option => option.PlatformId is not null)
+            .ToDictionary(option => option.PlatformId!.Value);
+        var platformOptionsById = CollectionPlatformOptions
+            .Where(option => option.PlatformId is not null)
+            .ToDictionary(option => option.PlatformId!.Value);
+        var unassignedPlatform = CollectionPlatformOptions.First(option => option.PlatformId is null);
+
+        _suppressFolderUpdate = true;
+        var mappedViewModels = snapshot.MappedFolders
+            .Select(folder => new CollectionPlatformFolderViewModel(
+                OnCollectionPlatformFolderChanged,
+                OnMappedFolderPlatformChanged)
+            {
+                Id = folder.Id,
+                CollectionId = folder.CollectionId,
+                PlatformId = folder.PlatformId,
+                PlatformName = folder.PlatformName,
+                SelectedPlatform = mappedPlatformOptionsById.GetValueOrDefault(folder.PlatformId),
+                RelativeFolderPath = folder.RelativeFolderPath,
+                Priority = folder.Priority,
+                IsEnabled = folder.Enabled,
+                TierHint = folder.TierHint
+            })
+            .ToList();
+        CollectionPlatformFolders.ReplaceAll(mappedViewModels);
+
+        var unmappedViewModels = snapshot.UnmappedFolders
+            .Select(folder =>
+            {
+                PlatformPickerItem selectedPlatform;
+                if (folder.SuggestedPlatformId is long suggestedPlatformId
+                    && platformOptionsById.TryGetValue(suggestedPlatformId, out var matchedPlatform))
+                {
+                    selectedPlatform = matchedPlatform;
+                }
+                else
+                {
+                    selectedPlatform = unassignedPlatform;
+                }
+
+                return new CollectionUnmappedFolderViewModel
+                {
+                    FolderName = folder.FolderName,
+                    FolderPath = folder.FolderPath,
+                    SelectedPlatform = selectedPlatform,
+                    MatchStatus = folder.MatchStatus,
+                    Changed = OnUnmappedFolderPlatformChanged
+                };
+            })
+            .ToList();
+        CollectionUnmappedFolders.ReplaceAll(unmappedViewModels);
+
+        SelectedCollectionPlatformFolder = null;
+        HasCollectionUnmappedFolders = unmappedViewModels.Count > 0;
+        _suppressFolderUpdate = false;
+
+        if (!string.IsNullOrEmpty(snapshot.ErrorMessage))
+        {
+            StatusMessage = snapshot.ErrorMessage;
+        }
+
+        UpdateCollectionFolderMappingSummary();
+        NotifyScanCommandStates();
     }
 
     [RelayCommand(CanExecute = nameof(CanRefreshLibrary))]
@@ -1316,8 +1530,14 @@ public partial class MainViewModel : ObservableObject
 
         await UiThread.RunAsync(() =>
         {
+            if (loadGeneration != _libraryLoadGeneration)
+            {
+                return;
+            }
+
             ClearLibrarySelectionState();
-            CollectionSummaryText = "Loading library...";
+            IsLibraryLoading = true;
+            CollectionSummaryText = "Loading items...";
         });
 
         try
@@ -1363,7 +1583,13 @@ public partial class MainViewModel : ObservableObject
             {
                 await UiThread.RunAsync(() =>
                 {
+                    if (loadGeneration != _libraryLoadGeneration)
+                    {
+                        return;
+                    }
+
                     _libraryCache = null;
+                    IsLibraryLoading = false;
                     CollectionSummaryText = string.Empty;
                 });
                 return;
@@ -1380,7 +1606,13 @@ public partial class MainViewModel : ObservableObject
         {
             await UiThread.RunAsync(() =>
             {
+                if (loadGeneration != _libraryLoadGeneration)
+                {
+                    return;
+                }
+
                 _libraryCache = null;
+                IsLibraryLoading = false;
                 CollectionSummaryText = string.Empty;
                 StatusMessage = ex.Message;
                 MessageBox.Show(ex.Message, "Load Library", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1471,6 +1703,7 @@ public partial class MainViewModel : ObservableObject
 
             ClearLibrarySelectionState();
             CollectionEntries.ReplaceAll(prepared.viewModels);
+            IsLibraryLoading = false;
             CollectionSummaryText =
                 $"{prepared.summary.TotalCount} ROM(s) shown | {prepared.summary.ContainerHashDuplicateCount} container duplicate(s) | " +
                 $"{prepared.summary.InnerHashDuplicateCount} content duplicate(s) | " +
@@ -1674,14 +1907,6 @@ public partial class MainViewModel : ObservableObject
         return platformIds.Count == 1 ? platformIds[0] : null;
     }
 
-    private void LoadCollectionFolderMappings(long collectionId)
-    {
-        BuildCollectionPlatformOptions();
-        LoadMappedCollectionFolders(collectionId);
-        LoadUnmappedCollectionFolders(collectionId);
-        UpdateCollectionFolderMappingSummary();
-    }
-
     private void BuildCollectionPlatformOptions()
     {
         CollectionPlatformOptions.Clear();
@@ -1698,88 +1923,6 @@ public partial class MainViewModel : ObservableObject
             CollectionPlatformOptions.Add(item);
             CollectionMappedPlatformOptions.Add(item);
         }
-    }
-
-    private void LoadMappedCollectionFolders(long collectionId)
-    {
-        _suppressFolderUpdate = true;
-        CollectionPlatformFolders.Clear();
-
-        foreach (var folder in _collectionService.GetPlatformFolders(collectionId))
-        {
-            var platform = _platformService.GetPlatform(folder.PlatformId);
-            CollectionPlatformFolders.Add(new CollectionPlatformFolderViewModel(
-                OnCollectionPlatformFolderChanged,
-                OnMappedFolderPlatformChanged)
-            {
-                Id = folder.Id,
-                CollectionId = folder.CollectionId,
-                PlatformId = folder.PlatformId,
-                PlatformName = platform?.Name ?? $"Platform {folder.PlatformId}",
-                SelectedPlatform = CollectionMappedPlatformOptions
-                    .FirstOrDefault(option => option.PlatformId == folder.PlatformId),
-                RelativeFolderPath = folder.RelativeFolderPath,
-                Priority = folder.Priority,
-                IsEnabled = folder.Enabled,
-                TierHint = folder.TierHint
-            });
-        }
-
-        SelectedCollectionPlatformFolder = null;
-        _suppressFolderUpdate = false;
-        NotifyScanCommandStates();
-    }
-
-    private void LoadUnmappedCollectionFolders(long collectionId)
-    {
-        _suppressFolderUpdate = true;
-        CollectionUnmappedFolders.Clear();
-
-        if (string.IsNullOrWhiteSpace(CollectionEditorRootPath) || !Directory.Exists(CollectionEditorRootPath))
-        {
-            HasCollectionUnmappedFolders = false;
-            _suppressFolderUpdate = false;
-            return;
-        }
-
-        _collectionService.ReconcileUnmappedFoldersFromDisk(collectionId, CollectionEditorRootPath);
-
-        var storedUnmappedPaths = _collectionService.GetUnmappedFolders(collectionId)
-            .Select(folder => folder.RelativeFolderPath)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var mappedRelativePaths = _collectionService.GetPlatformFolders(collectionId)
-            .Select(folder => folder.RelativeFolderPath)
-            .ToList();
-
-        try
-        {
-            var previewItems = _importService.BuildUnmappedFolderPreview(CollectionEditorRootPath, mappedRelativePaths)
-                .Where(item => storedUnmappedPaths.Contains(item.FolderName));
-            foreach (var item in previewItems)
-            {
-                var selectedPlatform = item.SuggestedPlatformId is null
-                    ? CollectionPlatformOptions.First(option => option.PlatformId is null)
-                    : CollectionPlatformOptions.FirstOrDefault(option => option.PlatformId == item.SuggestedPlatformId)
-                      ?? CollectionPlatformOptions.First(option => option.PlatformId is null);
-
-                CollectionUnmappedFolders.Add(new CollectionUnmappedFolderViewModel
-                {
-                    FolderName = item.FolderName,
-                    FolderPath = item.FolderPath,
-                    SelectedPlatform = selectedPlatform,
-                    MatchStatus = BuildUnmappedFolderMatchStatus(item),
-                    Changed = OnUnmappedFolderPlatformChanged
-                });
-            }
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = ex.Message;
-        }
-
-        HasCollectionUnmappedFolders = CollectionUnmappedFolders.Count > 0;
-        _suppressFolderUpdate = false;
     }
 
     private void UpdateCollectionFolderMappingSummary()
@@ -1811,13 +1954,13 @@ public partial class MainViewModel : ObservableObject
                 row.SelectedPlatform.PlatformId.Value,
                 row.FolderName);
             StatusMessage = $"Mapped '{row.FolderName}' to a platform in '{CollectionEditorName}'";
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
         }
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
             MessageBox.Show(ex.Message, "Map Platform Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
         }
     }
 
@@ -1862,7 +2005,7 @@ public partial class MainViewModel : ObservableObject
 
     private void LoadCollectionPlatformFolders(long collectionId)
     {
-        LoadCollectionFolderMappings(collectionId);
+        ScheduleCollectionFolderMappingsLoad(collectionId);
     }
 
     private void OnCollectionPlatformFolderChanged(CollectionPlatformFolderViewModel viewModel)
@@ -1909,7 +2052,7 @@ public partial class MainViewModel : ObservableObject
                 viewModel.SelectedPlatform.PlatformId.Value);
             StatusMessage =
                 $"Reassigned '{viewModel.RelativeFolderPath}' to {viewModel.SelectedPlatform.DisplayName} in '{CollectionEditorName}'";
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
             RefreshPlatformList();
             NotifyScanCommandStates();
         }
@@ -1917,7 +2060,7 @@ public partial class MainViewModel : ObservableObject
         {
             StatusMessage = ex.Message;
             MessageBox.Show(ex.Message, "Reassign Platform Folder", MessageBoxButton.OK, MessageBoxImage.Warning);
-            LoadCollectionFolderMappings(CollectionEditorId);
+            ScheduleCollectionFolderMappingsLoad(CollectionEditorId);
         }
     }
 
@@ -2177,6 +2320,7 @@ public partial class MainViewModel : ObservableObject
         _libraryCache = null;
         ++_libraryLoadGeneration;
         ClearLibrarySelectionState();
+        IsLibraryLoading = false;
         CollectionSummaryText = string.Empty;
     }
 }
