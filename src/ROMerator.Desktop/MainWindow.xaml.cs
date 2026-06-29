@@ -60,6 +60,8 @@ public partial class MainWindow : Window
         var statisticsService = new CollectionStatisticsService(statisticsRepository, libraryService);
         var folderPicker = new WindowsFolderPicker();
         platformService.EnsureDefaultPlatformsSeeded();
+        var platformPrimaryCollectionsEditorLauncher =
+            new PlatformPrimaryCollectionsEditorLauncher(platformService, collectionService);
 
         var viewModel = new MainViewModel(
             platformService,
@@ -73,7 +75,8 @@ public partial class MainWindow : Window
             globalOptionsService,
             statisticsService,
             folderPicker,
-            new BulkImportWizardLauncher(importService, platformService, folderPicker));
+            new BulkImportWizardLauncher(importService, platformService, folderPicker),
+            platformPrimaryCollectionsEditorLauncher);
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadRomCollections();
         viewModel.LoadPlatforms();

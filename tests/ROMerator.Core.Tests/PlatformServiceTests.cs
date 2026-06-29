@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using ROMerator.Core.Platforms;
 using ROMerator.Data;
+using ROMerator.Data.Entities;
 using ROMerator.Data.Repositories;
 using ROMerator.Data.Seeding;
 
@@ -63,7 +64,7 @@ public class PlatformServiceTests
     }
 
     [Fact]
-    public void UpdatePlatform_persists_master_paths()
+    public void SetPrimaryCollections_updates_only_primary_collection_ids()
     {
         var databasePath = CreateTempDatabasePath();
 
@@ -71,19 +72,77 @@ public class PlatformServiceTests
         {
             var connectionFactory = new SqliteConnectionFactory(databasePath);
             var repository = new PlatformRepository(connectionFactory);
+            var collectionRepository = new RomCollectionRepository(connectionFactory);
             var seeder = new PlatformSeeder(repository);
             var service = new PlatformService(repository, seeder);
+
+            var curatedCollectionId = collectionRepository.Insert(new RomCollection
+            {
+                Name = "Curated Library",
+                RootPath = @"D:\Roms\Curated"
+            });
+            var archiveCollectionId = collectionRepository.Insert(new RomCollection
+            {
+                Name = "Archive Library",
+                RootPath = @"D:\Roms\Archive"
+            });
+
+            var created = service.CreatePlatform("Test Platform");
+            service.UpdatePlatform(
+                created.Id,
+                created.Name,
+                created.Slug,
+                null,
+                null,
+                ["nes"]);
+
+            service.SetPrimaryCollections(created.Id, curatedCollectionId, archiveCollectionId);
+
+            var reloaded = service.GetPlatform(created.Id)!;
+            Assert.Equal(curatedCollectionId, reloaded.PrimaryCuratedCollectionId);
+            Assert.Equal(archiveCollectionId, reloaded.PrimaryArchiveCollectionId);
+            Assert.Equal(["nes"], PlatformSettingsService.GetEffectiveScanExtensions(reloaded));
+        }
+        finally
+        {
+            CleanupDatabase(databasePath);
+        }
+    }
+
+    [Fact]
+    public void UpdatePlatform_persists_primary_collection_ids()
+    {
+        var databasePath = CreateTempDatabasePath();
+
+        try
+        {
+            var connectionFactory = new SqliteConnectionFactory(databasePath);
+            var repository = new PlatformRepository(connectionFactory);
+            var collectionRepository = new RomCollectionRepository(connectionFactory);
+            var seeder = new PlatformSeeder(repository);
+            var service = new PlatformService(repository, seeder);
+
+            var curatedCollectionId = collectionRepository.Insert(new RomCollection
+            {
+                Name = "Curated Library",
+                RootPath = @"D:\Roms\Curated"
+            });
+            var archiveCollectionId = collectionRepository.Insert(new RomCollection
+            {
+                Name = "Archive Library",
+                RootPath = @"D:\Roms\Archive"
+            });
 
             var created = service.CreatePlatform("Test Platform");
             var updated = service.UpdatePlatform(
                 created.Id,
                 created.Name,
                 created.Slug,
-                @"D:\Roms\Curated\Test",
-                @"D:\Roms\Archive\Test");
+                curatedCollectionId,
+                archiveCollectionId);
 
-            Assert.Equal(@"D:\Roms\Curated\Test", updated.CuratedMasterPath);
-            Assert.Equal(@"D:\Roms\Archive\Test", updated.ArchiveMasterPath);
+            Assert.Equal(curatedCollectionId, updated.PrimaryCuratedCollectionId);
+            Assert.Equal(archiveCollectionId, updated.PrimaryArchiveCollectionId);
         }
         finally
         {

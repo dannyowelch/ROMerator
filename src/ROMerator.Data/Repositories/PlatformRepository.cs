@@ -22,7 +22,7 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, name, slug, curated_master_path, archive_master_path,
+            SELECT id, name, slug, primary_curated_collection_id, primary_archive_collection_id,
                    settings_json, created_at, updated_at
             FROM platforms
             ORDER BY name COLLATE NOCASE;
@@ -45,7 +45,7 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, name, slug, curated_master_path, archive_master_path,
+            SELECT id, name, slug, primary_curated_collection_id, primary_archive_collection_id,
                    settings_json, created_at, updated_at
             FROM platforms
             WHERE id = $id;
@@ -82,7 +82,7 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO platforms (name, slug, curated_master_path, archive_master_path, settings_json)
+            INSERT INTO platforms (name, slug, primary_curated_collection_id, primary_archive_collection_id, settings_json)
             VALUES ($name, $slug, $curated, $archive, $settings);
             SELECT last_insert_rowid();
             """;
@@ -102,8 +102,8 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
             UPDATE platforms
             SET name = $name,
                 slug = $slug,
-                curated_master_path = $curated,
-                archive_master_path = $archive,
+                primary_curated_collection_id = $curated,
+                primary_archive_collection_id = $archive,
                 settings_json = $settings,
                 updated_at = datetime('now')
             WHERE id = $id;
@@ -129,8 +129,8 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
     {
         command.Parameters.AddWithValue("$name", platform.Name);
         command.Parameters.AddWithValue("$slug", platform.Slug);
-        command.Parameters.AddWithValue("$curated", (object?)platform.CuratedMasterPath ?? DBNull.Value);
-        command.Parameters.AddWithValue("$archive", (object?)platform.ArchiveMasterPath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$curated", (object?)platform.PrimaryCuratedCollectionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$archive", (object?)platform.PrimaryArchiveCollectionId ?? DBNull.Value);
         command.Parameters.AddWithValue("$settings", (object?)platform.SettingsJson ?? DBNull.Value);
     }
 
@@ -141,8 +141,8 @@ public sealed class PlatformRepository(SqliteConnectionFactory connectionFactory
             Id = reader.GetInt64(0),
             Name = reader.GetString(1),
             Slug = reader.GetString(2),
-            CuratedMasterPath = reader.IsDBNull(3) ? null : reader.GetString(3),
-            ArchiveMasterPath = reader.IsDBNull(4) ? null : reader.GetString(4),
+            PrimaryCuratedCollectionId = reader.IsDBNull(3) ? null : reader.GetInt64(3),
+            PrimaryArchiveCollectionId = reader.IsDBNull(4) ? null : reader.GetInt64(4),
             SettingsJson = reader.IsDBNull(5) ? null : reader.GetString(5),
             CreatedAt = DateTime.Parse(reader.GetString(6)),
             UpdatedAt = DateTime.Parse(reader.GetString(7))

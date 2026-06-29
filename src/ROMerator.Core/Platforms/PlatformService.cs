@@ -51,8 +51,8 @@ public sealed class PlatformService
         long id,
         string name,
         string slug,
-        string? curatedMasterPath,
-        string? archiveMasterPath,
+        long? primaryCuratedCollectionId,
+        long? primaryArchiveCollectionId,
         IReadOnlyList<string>? scanExtensions = null)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -76,8 +76,8 @@ public sealed class PlatformService
 
         existing.Name = name.Trim();
         existing.Slug = normalizedSlug;
-        existing.CuratedMasterPath = NormalizePath(curatedMasterPath);
-        existing.ArchiveMasterPath = NormalizePath(archiveMasterPath);
+        existing.PrimaryCuratedCollectionId = primaryCuratedCollectionId;
+        existing.PrimaryArchiveCollectionId = primaryArchiveCollectionId;
 
         if (scanExtensions is not null)
         {
@@ -95,6 +95,19 @@ public sealed class PlatformService
 
         _platformRepository.Update(existing);
         return existing;
+    }
+
+    public void SetPrimaryCollections(
+        long platformId,
+        long? primaryCuratedCollectionId,
+        long? primaryArchiveCollectionId)
+    {
+        var existing = _platformRepository.GetById(platformId)
+            ?? throw new InvalidOperationException($"Platform {platformId} was not found.");
+
+        existing.PrimaryCuratedCollectionId = primaryCuratedCollectionId;
+        existing.PrimaryArchiveCollectionId = primaryArchiveCollectionId;
+        _platformRepository.Update(existing);
     }
 
     public void DeletePlatform(long id)
@@ -125,15 +138,5 @@ public sealed class PlatformService
         }
 
         return $"{normalized}-{suffix}";
-    }
-
-    private static string? NormalizePath(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        return path.Trim();
     }
 }

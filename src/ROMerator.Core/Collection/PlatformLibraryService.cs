@@ -44,6 +44,64 @@ public sealed class PlatformLibraryService
             _romSetRepository.GetByPlatformId(platformId),
             includeMissing);
 
+    public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibrary(
+        long platformId,
+        bool includeMissing,
+        PlatformLibraryScope scope,
+        long? primaryCuratedCollectionId,
+        long? primaryArchiveCollectionId,
+        PrimaryCollectionTier uniqueExcludeTier)
+    {
+        return scope switch
+        {
+            PlatformLibraryScope.PrimaryCurated when primaryCuratedCollectionId is long curatedId =>
+                LoadPlatformLibraryForCollection(platformId, curatedId, includeMissing),
+            PlatformLibraryScope.PrimaryCurated => [],
+            PlatformLibraryScope.PrimaryArchive when primaryArchiveCollectionId is long archiveId =>
+                LoadPlatformLibraryForCollection(platformId, archiveId, includeMissing),
+            PlatformLibraryScope.PrimaryArchive => [],
+            PlatformLibraryScope.UniqueNotInPrimary =>
+                LoadPlatformLibraryUniqueNotInCollection(
+                    platformId,
+                    ResolveExcludeCollectionId(
+                        primaryCuratedCollectionId,
+                        primaryArchiveCollectionId,
+                        uniqueExcludeTier),
+                    includeMissing),
+            _ => LoadPlatformLibrary(platformId, includeMissing)
+        };
+    }
+
+    public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibraryForCollection(
+        long platformId,
+        long collectionId,
+        bool includeMissing = false) =>
+        BuildLibrary(
+            _gameFileRepository.GetByPlatformIdAndCollectionId(platformId, collectionId, includeMissing),
+            _romSetRepository.GetByPlatformId(platformId),
+            includeMissing);
+
+    public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibraryUniqueNotInCollection(
+        long platformId,
+        long? excludeCollectionId,
+        bool includeMissing = false)
+    {
+        if (excludeCollectionId is null)
+        {
+            return [];
+        }
+
+        var files = _gameFileRepository
+            .GetByPlatformId(platformId, includeMissing)
+            .Where(file => file.File.CollectionId != excludeCollectionId.Value)
+            .ToList();
+
+        return BuildLibrary(
+            files,
+            _romSetRepository.GetByPlatformId(platformId),
+            includeMissing);
+    }
+
     public IReadOnlyList<PlatformLibraryEntry> LoadCollectionLibrary(long collectionId, bool includeMissing = false) =>
         BuildLibrary(
             _gameFileRepository.GetByCollectionId(collectionId, includeMissing),
@@ -256,6 +314,14 @@ public sealed class PlatformLibraryService
 
         return file.Sha1;
     }
+
+    private static long? ResolveExcludeCollectionId(
+        long? primaryCuratedCollectionId,
+        long? primaryArchiveCollectionId,
+        PrimaryCollectionTier uniqueExcludeTier) =>
+        uniqueExcludeTier == PrimaryCollectionTier.Curated
+            ? primaryCuratedCollectionId
+            : primaryArchiveCollectionId;
 
     private sealed record LibrarySetContext(
         HashSet<long> HiddenMemberFileIds,

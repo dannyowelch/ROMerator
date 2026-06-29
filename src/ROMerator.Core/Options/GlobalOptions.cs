@@ -2,9 +2,9 @@ namespace ROMerator.Core.Options;
 
 public sealed class GlobalOptions
 {
-    public const long DefaultLargeFileHashThresholdBytes = 5L * 1024 * 1024 * 1024;
+    public const long DefaultLargeFileHashThresholdBytes = 4L * 1024 * 1024 * 1024;
 
-    public const string DefaultSkipHashExtensions = "chd, iso, bin, rvz, wua, pbp";
+    public const string DefaultSkipHashExtensions = "chd, iso, pbp, rvz, wua, zar, wbfs";
 
     /// <summary>
     /// When zero, scan parallelism defaults to half of <see cref="Environment.ProcessorCount"/>.
@@ -30,10 +30,10 @@ public sealed class GlobalOptions
     public string SkipHashExtensions { get; set; } = DefaultSkipHashExtensions;
 
     /// <summary>
-    /// When true (default), SHA-1 hashing is skipped for archive container files (.zip, .7z).
+    /// When true, SHA-1 hashing is skipped for archive container files (.zip, .7z).
     /// Inner ROM entries are still hashed according to other hashing rules.
     /// </summary>
-    public bool SkipHashForArchiveContainers { get; set; } = true;
+    public bool SkipHashForArchiveContainers { get; set; }
 
     /// <summary>
     /// Number of files to hash and process concurrently during scans.

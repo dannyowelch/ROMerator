@@ -31,13 +31,13 @@ public partial class PlatformListItemViewModel : ObservableObject
         OnPropertyChanged(nameof(StatusToolTip));
     }
 
-    public string StatusToolTip => ScanStatus switch
+    public string? StatusToolTip => ScanStatus switch
     {
         PlatformScanStatus.Scanning => "Scanning…",
         PlatformScanStatus.Completed => "Scan complete",
         PlatformScanStatus.Skipped => "Skipped (no enabled scan folders)",
         PlatformScanStatus.Failed => "Scan failed",
         PlatformScanStatus.Cancelled => "Scan cancelled",
-        _ => string.Empty
+        _ => null
     };
 }

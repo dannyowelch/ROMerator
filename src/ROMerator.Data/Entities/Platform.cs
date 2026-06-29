@@ -8,9 +8,9 @@ public sealed class Platform
 
     public required string Slug { get; set; }
 
-    public string? CuratedMasterPath { get; set; }
+    public long? PrimaryCuratedCollectionId { get; set; }
 
-    public string? ArchiveMasterPath { get; set; }
+    public long? PrimaryArchiveCollectionId { get; set; }
 
     public string? SettingsJson { get; set; }
 

@@ -20,7 +20,7 @@ public class GlobalOptionsServiceTests
             Assert.Equal(GlobalOptions.DefaultLargeFileHashThresholdBytes, options.LargeFileHashThresholdBytes);
             Assert.True(options.SkipHashForExtensions);
             Assert.Equal(GlobalOptions.DefaultSkipHashExtensions, options.SkipHashExtensions);
-            Assert.True(options.SkipHashForArchiveContainers);
+            Assert.False(options.SkipHashForArchiveContainers);
             Assert.Equal(GlobalOptions.DefaultScanParallelism, options.ScanParallelism);
             Assert.Equal(GlobalOptions.ResolveAutomaticScanParallelism(), options.ResolveScanParallelism());
             Assert.False(options.UseSystemInfoScanExtensions);
@@ -102,7 +102,7 @@ public class GlobalOptionsServiceTests
         var options = new GlobalOptions
         {
             SkipHashForLargeFiles = true,
-            LargeFileHashThresholdBytes = 5L * 1024 * 1024 * 1024,
+            LargeFileHashThresholdBytes = 4L * 1024 * 1024 * 1024,
             SkipHashForExtensions = true,
             SkipHashExtensions = "bin"
         };

@@ -17,6 +17,7 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter" />
+        <converters:BooleanToFontWeightConverter x:Key="BooleanToFontWeightConverter" />
         <converters:PlatformScanStatusToBrushConverter x:Key="PlatformScanStatusToBrushConverter" />
     </Window.Resources>
 
@@ -285,6 +286,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="160" />
@@ -318,6 +320,31 @@
                                 </DockPanel>
 
                                 <StackPanel Grid.Row="2"
+                                            Orientation="Horizontal"
+                                            Margin="0,0,0,8"
+                                            Visibility="{Binding CanShowPlatformLibraryScopeControls, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button Content="All"
+                                            Style="{StaticResource ActionButton}"
+                                            Margin="0,0,8,0"
+                                            FontWeight="{Binding IsPlatformLibraryScopeAll, Converter={StaticResource BooleanToFontWeightConverter}}"
+                                            Command="{Binding ShowAllPlatformLibraryCommand}" />
+                                    <Button Content="{Binding PrimaryCuratedLibraryButtonText}"
+                                            Style="{StaticResource ActionButton}"
+                                            Margin="0,0,8,0"
+                                            FontWeight="{Binding IsPlatformLibraryScopePrimaryCurated, Converter={StaticResource BooleanToFontWeightConverter}}"
+                                            Command="{Binding ShowPrimaryCuratedPlatformLibraryCommand}" />
+                                    <Button Content="{Binding PrimaryArchiveLibraryButtonText}"
+                                            Style="{StaticResource ActionButton}"
+                                            Margin="0,0,8,0"
+                                            FontWeight="{Binding IsPlatformLibraryScopePrimaryArchive, Converter={StaticResource BooleanToFontWeightConverter}}"
+                                            Command="{Binding ShowPrimaryArchivePlatformLibraryCommand}" />
+                                    <Button Content="{Binding UniquePlatformLibraryButtonText}"
+                                            Style="{StaticResource ActionButton}"
+                                            FontWeight="{Binding IsPlatformLibraryScopeUniqueNotInPrimary, Converter={StaticResource BooleanToFontWeightConverter}}"
+                                            Command="{Binding ShowUniquePlatformLibraryCommand}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="3"
                                             Orientation="Horizontal"
                                             Margin="0,0,0,8">
                                     <CheckBox Content="Duplicates only"
@@ -353,7 +380,7 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
 
-                                <Grid Grid.Row="3">
+                                <Grid Grid.Row="4">
                                     <DataGrid x:Name="CollectionDataGrid"
                                               ItemsSource="{Binding CollectionEntries}"
                                               SelectedItem="{Binding SelectedCollectionEntry}"
@@ -444,7 +471,7 @@
                                     </Border>
                                 </Grid>
 
-                                <DockPanel Grid.Row="4" Margin="0,8,0,8"
+                                <DockPanel Grid.Row="5" Margin="0,8,0,8"
                                            Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel DockPanel.Dock="Right"
                                                 Orientation="Horizontal">
@@ -469,7 +496,7 @@
                                                Foreground="{StaticResource Brush.Subtext}" />
                                 </DockPanel>
 
-                                <DataGrid Grid.Row="5"
+                                <DataGrid Grid.Row="6"
                                           ItemsSource="{Binding CollectionSetMembers}"
                                           SelectedItem="{Binding SelectedCollectionSetMember}"
                                           AutoGenerateColumns="False"
@@ -526,6 +553,38 @@
                                         <CheckBox Content="Enabled"
                                                   IsChecked="{Binding CollectionEditorEnabled}"
                                                   Margin="0,0,0,16" />
+
+                                        <TextBlock Text="Primary Platform Assignments"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,4" />
+                                        <TextBlock Text="Mark platforms that use this collection as their primary curated or archive library."
+                                                   Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8" />
+                                        <DataGrid ItemsSource="{Binding CollectionPrimaryPlatformRows}"
+                                                  AutoGenerateColumns="False"
+                                                  CanUserAddRows="False"
+                                                  CanUserDeleteRows="False"
+                                                  HeadersVisibility="Column"
+                                                  EnableRowVirtualization="True"
+                                                  EnableColumnVirtualization="True"
+                                                  MinHeight="120"
+                                                  MaxHeight="240"
+                                                  Margin="0,0,0,16">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Platform"
+                                                                    Binding="{Binding PlatformName}"
+                                                                    IsReadOnly="True"
+                                                                    Width="*" />
+                                                <DataGridCheckBoxColumn Header="Curated"
+                                                                        Binding="{Binding IsPrimaryCurated, UpdateSourceTrigger=PropertyChanged}"
+                                                                        Width="80" />
+                                                <DataGridCheckBoxColumn Header="Archive"
+                                                                        Binding="{Binding IsPrimaryArchive, UpdateSourceTrigger=PropertyChanged}"
+                                                                        Width="80" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
 
                                         <TextBlock Text="Platform Folder Mappings"
                                                    FontSize="16"
@@ -680,25 +739,21 @@
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,12" />
 
-                                        <TextBlock Text="Curated Master Path" Style="{StaticResource FieldLabel}" />
-                                        <DockPanel Margin="0,0,0,12">
-                                            <Button DockPanel.Dock="Right"
-                                                    Content="Browse..."
-                                                    Style="{StaticResource ActionButton}"
-                                                    Margin="8,0,0,0"
-                                                    Command="{Binding BrowseCuratedPathCommand}" />
-                                            <TextBox Text="{Binding PlatformEditorCuratedPath, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
+                                        <TextBlock Text="Primary Curated Collection" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox ItemsSource="{Binding PlatformEditorCollectionOptions}"
+                                                  SelectedItem="{Binding PlatformEditorPrimaryCuratedCollection}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  Margin="0,0,0,4" />
+                                        <TextBlock Text="The folder path for this platform comes from the collection's platform folder mapping."
+                                                   Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,12" />
 
-                                        <TextBlock Text="Archive Master Path" Style="{StaticResource FieldLabel}" />
-                                        <DockPanel Margin="0,0,0,20">
-                                            <Button DockPanel.Dock="Right"
-                                                    Content="Browse..."
-                                                    Style="{StaticResource ActionButton}"
-                                                    Margin="8,0,0,0"
-                                                    Command="{Binding BrowseArchivePathCommand}" />
-                                            <TextBox Text="{Binding PlatformEditorArchivePath, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
+                                        <TextBlock Text="Primary Archive Collection" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox ItemsSource="{Binding PlatformEditorCollectionOptions}"
+                                                  SelectedItem="{Binding PlatformEditorPrimaryArchiveCollection}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  Margin="0,0,0,20" />
 
                                         <TextBlock Text="Scan Extensions"
                                                    FontSize="16"

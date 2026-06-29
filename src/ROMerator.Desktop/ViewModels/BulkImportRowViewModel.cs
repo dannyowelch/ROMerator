@@ -23,5 +23,13 @@ public partial class BulkImportRowViewModel : ObservableObject
 
     partial void OnIsIncludedChanged(bool value) => Changed?.Invoke();
 
-    partial void OnSelectedPlatformChanged(PlatformPickerItem? value) => Changed?.Invoke();
+    partial void OnSelectedPlatformChanged(PlatformPickerItem? value)
+    {
+        if (!WasAutoMatched && value?.PlatformId is not null && !IsIncluded)
+        {
+            IsIncluded = true;
+        }
+
+        Changed?.Invoke();
+    }
 }

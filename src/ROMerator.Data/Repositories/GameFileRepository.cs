@@ -230,6 +230,23 @@ public sealed class GameFileRepository(SqliteConnectionFactory connectionFactory
             command => command.Parameters.AddWithValue("$platformId", platformId),
             includeMissing);
 
+    public IReadOnlyList<PlatformGameFile> GetByPlatformIdAndCollectionId(
+        long platformId,
+        long collectionId,
+        bool includeMissing = false) =>
+        QueryPlatformGameFiles(
+            """
+            WHERE f.platform_id = $platformId
+              AND f.collection_id = $collectionId
+            ORDER BY f.filename COLLATE NOCASE;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$platformId", platformId);
+                command.Parameters.AddWithValue("$collectionId", collectionId);
+            },
+            includeMissing);
+
     public IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false) =>
         QueryPlatformGameFiles(
             """

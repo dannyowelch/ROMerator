@@ -27,13 +27,13 @@ public partial class RomCollectionListItemViewModel : ObservableObject
         OnPropertyChanged(nameof(StatusToolTip));
     }
 
-    public string StatusToolTip => ScanStatus switch
+    public string? StatusToolTip => ScanStatus switch
     {
         PlatformScanStatus.Scanning => "Scanning…",
         PlatformScanStatus.Completed => "Scan complete",
         PlatformScanStatus.Skipped => "Skipped (no enabled platform folders)",
         PlatformScanStatus.Failed => "Scan failed",
         PlatformScanStatus.Cancelled => "Scan cancelled",
-        _ => string.Empty
+        _ => null
     };
 }

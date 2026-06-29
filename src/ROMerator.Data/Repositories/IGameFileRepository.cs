@@ -66,6 +66,11 @@ public interface IGameFileRepository
 
     IReadOnlyList<PlatformGameFile> GetByPlatformId(long platformId, bool includeMissing = false);
 
+    IReadOnlyList<PlatformGameFile> GetByPlatformIdAndCollectionId(
+        long platformId,
+        long collectionId,
+        bool includeMissing = false);
+
     IReadOnlyList<PlatformGameFile> GetByCollectionId(long collectionId, bool includeMissing = false);
 
     IReadOnlySet<long> GetPlatformIdsWithGameFiles(bool includeMissing = false);

@@ -35,8 +35,10 @@ public partial class MainViewModel : ObservableObject
     private readonly CollectionStatisticsService _statisticsService;
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
+    private readonly IPlatformPrimaryCollectionsEditorLauncher _platformPrimaryCollectionsEditorLauncher;
     private bool _suppressSlugUpdate;
     private bool _suppressFolderUpdate;
+    private bool _suppressCollectionPrimaryPlatformUpdate;
     private CancellationTokenSource? _scanCancellation;
     private bool _isScanAllActive;
     private int _activeScanCount;
@@ -93,7 +95,8 @@ public partial class MainViewModel : ObservableObject
         GlobalOptionsService globalOptionsService,
         CollectionStatisticsService statisticsService,
         IFolderPicker folderPicker,
-        IBulkImportWizardLauncher bulkImportWizardLauncher)
+        IBulkImportWizardLauncher bulkImportWizardLauncher,
+        IPlatformPrimaryCollectionsEditorLauncher platformPrimaryCollectionsEditorLauncher)
     {
         _platformService = platformService;
         _collectionService = collectionService;
@@ -107,6 +110,7 @@ public partial class MainViewModel : ObservableObject
         _statisticsService = statisticsService;
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
+        _platformPrimaryCollectionsEditorLauncher = platformPrimaryCollectionsEditorLauncher;
     }
 
     public ObservableCollection<RomCollectionListItemViewModel> RomCollections { get; } = [];
@@ -117,9 +121,13 @@ public partial class MainViewModel : ObservableObject
 
     public BulkObservableCollection<CollectionUnmappedFolderViewModel> CollectionUnmappedFolders { get; } = [];
 
+    public BulkObservableCollection<CollectionPlatformPrimaryRowViewModel> CollectionPrimaryPlatformRows { get; } = [];
+
     public ObservableCollection<PlatformPickerItem> CollectionPlatformOptions { get; } = [];
 
     public ObservableCollection<PlatformPickerItem> CollectionMappedPlatformOptions { get; } = [];
+
+    public ObservableCollection<CollectionPickerItem> PlatformEditorCollectionOptions { get; } = [];
 
     public BulkObservableCollection<CollectionEntryViewModel> CollectionEntries { get; } = [];
 
@@ -163,10 +171,16 @@ public partial class MainViewModel : ObservableObject
     private string _platformEditorSlug = string.Empty;
 
     [ObservableProperty]
-    private string _platformEditorCuratedPath = string.Empty;
+    private CollectionPickerItem? _platformEditorPrimaryCuratedCollection;
 
     [ObservableProperty]
-    private string _platformEditorArchivePath = string.Empty;
+    private CollectionPickerItem? _platformEditorPrimaryArchiveCollection;
+
+    [ObservableProperty]
+    private PlatformLibraryScope _platformLibraryScope = PlatformLibraryScope.All;
+
+    [ObservableProperty]
+    private PrimaryCollectionTier _platformLibraryUniqueExcludeTier = PrimaryCollectionTier.Curated;
 
     [ObservableProperty]
     private string? _selectedScanExtension;
@@ -245,6 +259,52 @@ public partial class MainViewModel : ObservableObject
     public bool IsCollectionsSidebar => SidebarSection == SidebarSection.Collections;
 
     public bool IsPlatformsSidebar => SidebarSection == SidebarSection.Platforms;
+
+    public bool IsPlatformLibraryScopeAll => PlatformLibraryScope == PlatformLibraryScope.All;
+
+    public bool IsPlatformLibraryScopePrimaryCurated =>
+        PlatformLibraryScope == PlatformLibraryScope.PrimaryCurated;
+
+    public bool IsPlatformLibraryScopePrimaryArchive =>
+        PlatformLibraryScope == PlatformLibraryScope.PrimaryArchive;
+
+    public bool IsPlatformLibraryScopeUniqueNotInPrimary =>
+        PlatformLibraryScope == PlatformLibraryScope.UniqueNotInPrimary;
+
+    public bool CanShowPlatformLibraryScopeControls => IsPlatformEditing && PlatformEditorId != 0;
+
+    public bool CanShowPrimaryCuratedLibrary =>
+        CanShowPlatformLibraryScopeControls && PlatformEditorPrimaryCuratedCollection?.CollectionId is not null;
+
+    public bool CanShowPrimaryArchiveLibrary =>
+        CanShowPlatformLibraryScopeControls && PlatformEditorPrimaryArchiveCollection?.CollectionId is not null;
+
+    public bool CanShowUniquePlatformLibrary =>
+        CanShowPlatformLibraryScopeControls && ResolveUniqueExcludeCollectionId() is not null;
+
+    public string PrimaryCuratedLibraryButtonText =>
+        PlatformEditorPrimaryCuratedCollection?.CollectionId is null
+            ? "Primary Curated Collection"
+            : PlatformEditorPrimaryCuratedCollection.DisplayName;
+
+    public string PrimaryArchiveLibraryButtonText =>
+        PlatformEditorPrimaryArchiveCollection?.CollectionId is null
+            ? "Primary Archive Collection"
+            : PlatformEditorPrimaryArchiveCollection.DisplayName;
+
+    public string UniquePlatformLibraryButtonText
+    {
+        get
+        {
+            var excludeCollection = ResolveUniqueExcludeCollectionPickerItem();
+            if (excludeCollection?.CollectionId is null)
+            {
+                return "Unique (not in primary collection)";
+            }
+
+            return $"Unique (not in {excludeCollection.DisplayName})";
+        }
+    }
 
     public bool HasSelectedRomSet => SelectedCollectionEntry?.RomSetId is not null;
 
@@ -348,6 +408,9 @@ public partial class MainViewModel : ObservableObject
             SelectedRomCollection = RomCollections.FirstOrDefault(collection => collection.Id == selectId.Value);
         }
 
+        RefreshPlatformEditorCollectionOptions();
+        SyncPlatformEditorCollectionSelections();
+
         NotifyScanCommandStates();
         NotifyCollectionEditorScanState();
         OnPropertyChanged(nameof(FooterStatusText));
@@ -363,6 +426,8 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsPlatformEditingChanged(bool value)
     {
         OnPropertyChanged(nameof(IsEditing));
+        OnPropertyChanged(nameof(CanShowPlatformLibraryScopeControls));
+        NotifyPlatformLibraryScopeState();
         NotifyScanCommandStates();
     }
 
@@ -513,7 +578,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenGlobalOptions()
     {
-        var viewModel = new GlobalOptionsViewModel(_globalOptionsService);
+        var viewModel = new GlobalOptionsViewModel(
+            _globalOptionsService,
+            _platformPrimaryCollectionsEditorLauncher,
+            RefreshPlatformPrimaryCollectionState);
         var window = new GlobalOptionsWindow(viewModel)
         {
             Owner = Application.Current.MainWindow
@@ -549,8 +617,11 @@ public partial class MainViewModel : ObservableObject
         _suppressSlugUpdate = false;
         PlatformEditorName = string.Empty;
         PlatformEditorSlug = string.Empty;
-        PlatformEditorCuratedPath = string.Empty;
-        PlatformEditorArchivePath = string.Empty;
+        RefreshPlatformEditorCollectionOptions();
+        PlatformEditorPrimaryCuratedCollection = CollectionPickerItem.CreateNone();
+        PlatformEditorPrimaryArchiveCollection = CollectionPickerItem.CreateNone();
+        PlatformLibraryScope = PlatformLibraryScope.All;
+        PlatformLibraryUniqueExcludeTier = PrimaryCollectionTier.Curated;
         PlatformCollectionsSummary = string.Empty;
         LoadCatalogScanExtensions(string.Empty);
         ClearLibrary();
@@ -642,8 +713,8 @@ public partial class MainViewModel : ObservableObject
                     PlatformEditorId,
                     PlatformEditorName,
                     PlatformEditorSlug,
-                    PlatformEditorCuratedPath,
-                    PlatformEditorArchivePath,
+                    PlatformEditorPrimaryCuratedCollection?.CollectionId,
+                    PlatformEditorPrimaryArchiveCollection?.CollectionId,
                     scanExtensions);
                 StatusMessage = $"Created platform '{created.Name}'";
             }
@@ -653,15 +724,22 @@ public partial class MainViewModel : ObservableObject
                     PlatformEditorId,
                     PlatformEditorName,
                     PlatformEditorSlug,
-                    PlatformEditorCuratedPath,
-                    PlatformEditorArchivePath,
+                    PlatformEditorPrimaryCuratedCollection?.CollectionId,
+                    PlatformEditorPrimaryArchiveCollection?.CollectionId,
                     scanExtensions);
                 StatusMessage = $"Saved platform '{PlatformEditorName}'";
             }
 
             RefreshPlatformList(selectId: PlatformEditorId);
+            SyncPlatformEditorCollectionSelections();
             IsPlatformEditing = true;
             NotifyScanCommandStates();
+            NotifyPlatformLibraryScopeState();
+
+            if (IsCollectionEditing && CollectionEditorId != 0)
+            {
+                LoadCollectionPrimaryPlatformRows();
+            }
         }
         catch (Exception ex)
         {
@@ -1242,29 +1320,81 @@ public partial class MainViewModel : ObservableObject
         RefreshCollectionFoldersCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanBrowsePlatformFolders))]
-    private void BrowseCuratedPath()
+    [RelayCommand(CanExecute = nameof(CanShowPlatformLibraryScopeControls))]
+    private void ShowAllPlatformLibrary()
     {
-        var selected = _folderPicker.PickFolder(
-            string.IsNullOrWhiteSpace(PlatformEditorCuratedPath) ? null : PlatformEditorCuratedPath);
-        if (selected is not null)
+        SetPlatformLibraryScope(PlatformLibraryScope.All);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowPrimaryCuratedLibrary))]
+    private void ShowPrimaryCuratedPlatformLibrary()
+    {
+        PlatformLibraryUniqueExcludeTier = PrimaryCollectionTier.Curated;
+        SetPlatformLibraryScope(PlatformLibraryScope.PrimaryCurated);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowPrimaryArchiveLibrary))]
+    private void ShowPrimaryArchivePlatformLibrary()
+    {
+        PlatformLibraryUniqueExcludeTier = PrimaryCollectionTier.Archive;
+        SetPlatformLibraryScope(PlatformLibraryScope.PrimaryArchive);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShowUniquePlatformLibrary))]
+    private void ShowUniquePlatformLibrary()
+    {
+        SetPlatformLibraryScope(PlatformLibraryScope.UniqueNotInPrimary);
+    }
+
+    private void SetPlatformLibraryScope(PlatformLibraryScope scope)
+    {
+        PlatformLibraryScope = scope;
+        NotifyPlatformLibraryScopeState();
+        RefreshLibrary();
+    }
+
+    partial void OnPlatformEditorPrimaryCuratedCollectionChanged(CollectionPickerItem? value)
+    {
+        NotifyPlatformLibraryScopeState();
+        if (IsPlatformEditing && PlatformEditorId != 0)
         {
-            PlatformEditorCuratedPath = selected;
+            RefreshLibrary();
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanBrowsePlatformFolders))]
-    private void BrowseArchivePath()
+    partial void OnPlatformEditorPrimaryArchiveCollectionChanged(CollectionPickerItem? value)
     {
-        var selected = _folderPicker.PickFolder(
-            string.IsNullOrWhiteSpace(PlatformEditorArchivePath) ? null : PlatformEditorArchivePath);
-        if (selected is not null)
+        NotifyPlatformLibraryScopeState();
+        if (IsPlatformEditing && PlatformEditorId != 0)
         {
-            PlatformEditorArchivePath = selected;
+            RefreshLibrary();
         }
     }
 
-    private bool CanBrowsePlatformFolders() => IsPlatformEditing;
+    partial void OnPlatformLibraryScopeChanged(PlatformLibraryScope value) =>
+        NotifyPlatformLibraryScopeState();
+
+    partial void OnPlatformLibraryUniqueExcludeTierChanged(PrimaryCollectionTier value) =>
+        NotifyPlatformLibraryScopeState();
+
+    private void NotifyPlatformLibraryScopeState()
+    {
+        OnPropertyChanged(nameof(IsPlatformLibraryScopeAll));
+        OnPropertyChanged(nameof(IsPlatformLibraryScopePrimaryCurated));
+        OnPropertyChanged(nameof(IsPlatformLibraryScopePrimaryArchive));
+        OnPropertyChanged(nameof(IsPlatformLibraryScopeUniqueNotInPrimary));
+        OnPropertyChanged(nameof(CanShowPlatformLibraryScopeControls));
+        OnPropertyChanged(nameof(CanShowPrimaryCuratedLibrary));
+        OnPropertyChanged(nameof(CanShowPrimaryArchiveLibrary));
+        OnPropertyChanged(nameof(CanShowUniquePlatformLibrary));
+        OnPropertyChanged(nameof(PrimaryCuratedLibraryButtonText));
+        OnPropertyChanged(nameof(PrimaryArchiveLibraryButtonText));
+        OnPropertyChanged(nameof(UniquePlatformLibraryButtonText));
+        ShowAllPlatformLibraryCommand.NotifyCanExecuteChanged();
+        ShowPrimaryCuratedPlatformLibraryCommand.NotifyCanExecuteChanged();
+        ShowPrimaryArchivePlatformLibraryCommand.NotifyCanExecuteChanged();
+        ShowUniquePlatformLibraryCommand.NotifyCanExecuteChanged();
+    }
 
     private void LoadPlatformIntoEditor(long platformId)
     {
@@ -1279,8 +1409,13 @@ public partial class MainViewModel : ObservableObject
         PlatformEditorId = platform.Id;
         PlatformEditorName = platform.Name;
         PlatformEditorSlug = platform.Slug;
-        PlatformEditorCuratedPath = platform.CuratedMasterPath ?? string.Empty;
-        PlatformEditorArchivePath = platform.ArchiveMasterPath ?? string.Empty;
+        RefreshPlatformEditorCollectionOptions();
+        PlatformEditorPrimaryCuratedCollection =
+            FindCollectionPickerItem(platform.PrimaryCuratedCollectionId) ?? CollectionPickerItem.CreateNone();
+        PlatformEditorPrimaryArchiveCollection =
+            FindCollectionPickerItem(platform.PrimaryArchiveCollectionId) ?? CollectionPickerItem.CreateNone();
+        PlatformLibraryScope = PlatformLibraryScope.All;
+        PlatformLibraryUniqueExcludeTier = PrimaryCollectionTier.Curated;
         LoadPlatformScanExtensions(platform);
         _suppressSlugUpdate = false;
 
@@ -1288,6 +1423,7 @@ public partial class MainViewModel : ObservableObject
 
         LibrarySourceColumnHeader = "Collection";
         SelectedDetailTabIndex = 0;
+        NotifyPlatformLibraryScopeState();
         RefreshLibrary();
         NotifyScanCommandStates();
         StatusMessage = $"Editing platform '{platform.Name}'";
@@ -1316,6 +1452,89 @@ public partial class MainViewModel : ObservableObject
         NotifyScanCommandStates();
         StatusMessage = $"Editing collection '{collection.Name}'";
         ScheduleCollectionFolderMappingsLoad(collectionId);
+        LoadCollectionPrimaryPlatformRows();
+    }
+
+    private void LoadCollectionPrimaryPlatformRows()
+    {
+        CollectionPrimaryPlatformRows.Clear();
+        if (CollectionEditorId == 0)
+        {
+            return;
+        }
+
+        var collectionId = CollectionEditorId;
+        _suppressCollectionPrimaryPlatformUpdate = true;
+        foreach (var platform in _platformService.GetAllPlatforms())
+        {
+            var row = new CollectionPlatformPrimaryRowViewModel
+            {
+                PlatformId = platform.Id,
+                PlatformName = platform.Name,
+                IsPrimaryCurated = platform.PrimaryCuratedCollectionId == collectionId,
+                IsPrimaryArchive = platform.PrimaryArchiveCollectionId == collectionId
+            };
+            row.Changed = () => OnCollectionPrimaryPlatformRowChanged(row);
+            CollectionPrimaryPlatformRows.Add(row);
+        }
+
+        _suppressCollectionPrimaryPlatformUpdate = false;
+    }
+
+    private void OnCollectionPrimaryPlatformRowChanged(CollectionPlatformPrimaryRowViewModel row)
+    {
+        if (_suppressCollectionPrimaryPlatformUpdate || CollectionEditorId == 0)
+        {
+            return;
+        }
+
+        var platform = _platformService.GetPlatform(row.PlatformId);
+        if (platform is null)
+        {
+            return;
+        }
+
+        var collectionId = CollectionEditorId;
+        var curatedId = row.IsPrimaryCurated
+            ? collectionId
+            : platform.PrimaryCuratedCollectionId == collectionId ? null : platform.PrimaryCuratedCollectionId;
+        var archiveId = row.IsPrimaryArchive
+            ? collectionId
+            : platform.PrimaryArchiveCollectionId == collectionId ? null : platform.PrimaryArchiveCollectionId;
+
+        try
+        {
+            _platformService.SetPrimaryCollections(row.PlatformId, curatedId, archiveId);
+
+            if (IsPlatformEditing && PlatformEditorId == row.PlatformId)
+            {
+                SyncPlatformEditorCollectionSelections();
+                NotifyPlatformLibraryScopeState();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            MessageBox.Show(ex.Message, "Primary Collections", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LoadCollectionPrimaryPlatformRows();
+        }
+    }
+
+    private void RefreshPlatformPrimaryCollectionState()
+    {
+        RefreshPlatformEditorCollectionOptions();
+        SyncPlatformEditorCollectionSelections();
+        NotifyPlatformLibraryScopeState();
+
+        if (IsCollectionEditing && CollectionEditorId != 0)
+        {
+            LoadCollectionPrimaryPlatformRows();
+        }
+
+        if (IsPlatformEditing && PlatformEditorId != 0)
+        {
+            RefreshLibrary();
+        }
     }
 
     private void SchedulePlatformCollectionsSummaryLoad(long platformId)
@@ -1550,7 +1769,13 @@ public partial class MainViewModel : ObservableObject
             if (request.PlatformId is long platformId)
             {
                 loadedEntries = await Task.Run(
-                    () => _libraryService.LoadPlatformLibrary(platformId, request.IncludeMissing),
+                    () => _libraryService.LoadPlatformLibrary(
+                        platformId,
+                        request.IncludeMissing,
+                        request.PlatformLibraryScope,
+                        request.PrimaryCuratedCollectionId,
+                        request.PrimaryArchiveCollectionId,
+                        request.PlatformLibraryUniqueExcludeTier),
                     token);
             }
             else if (request.CollectionId is long collectionId)
@@ -1629,7 +1854,11 @@ public partial class MainViewModel : ObservableObject
                 CollectionId: null,
                 IncludeMissing: CollectionIncludeMissing,
                 ShowPlatformColumn: true,
-                UseCachedCollectionLibrary: false);
+                UseCachedCollectionLibrary: false,
+                PlatformLibraryScope: PlatformLibraryScope,
+                PlatformLibraryUniqueExcludeTier: PlatformLibraryUniqueExcludeTier,
+                PrimaryCuratedCollectionId: PlatformEditorPrimaryCuratedCollection?.CollectionId,
+                PrimaryArchiveCollectionId: PlatformEditorPrimaryArchiveCollection?.CollectionId);
         }
 
         if (IsCollectionEditing && CollectionEditorId != 0)
@@ -1645,10 +1874,23 @@ public partial class MainViewModel : ObservableObject
                 CollectionId: collectionId,
                 IncludeMissing: includeMissing,
                 ShowPlatformColumn: false,
-                UseCachedCollectionLibrary: useCache);
+                UseCachedCollectionLibrary: useCache,
+                PlatformLibraryScope: PlatformLibraryScope.All,
+                PlatformLibraryUniqueExcludeTier: PrimaryCollectionTier.Curated,
+                PrimaryCuratedCollectionId: null,
+                PrimaryArchiveCollectionId: null);
         }
 
-        return new LibraryLoadRequest(null, null, false, false, false);
+        return new LibraryLoadRequest(
+            null,
+            null,
+            false,
+            false,
+            false,
+            PlatformLibraryScope.All,
+            PrimaryCollectionTier.Curated,
+            null,
+            null);
     }
 
     private bool IsCollectionScanning(long collectionId) =>
@@ -1659,7 +1901,11 @@ public partial class MainViewModel : ObservableObject
         long? CollectionId,
         bool IncludeMissing,
         bool ShowPlatformColumn,
-        bool UseCachedCollectionLibrary);
+        bool UseCachedCollectionLibrary,
+        PlatformLibraryScope PlatformLibraryScope,
+        PrimaryCollectionTier PlatformLibraryUniqueExcludeTier,
+        long? PrimaryCuratedCollectionId,
+        long? PrimaryArchiveCollectionId);
 
     private void ApplyLibraryFilters()
     {
@@ -2230,8 +2476,10 @@ public partial class MainViewModel : ObservableObject
         PlatformEditorId = 0;
         PlatformEditorName = string.Empty;
         PlatformEditorSlug = string.Empty;
-        PlatformEditorCuratedPath = string.Empty;
-        PlatformEditorArchivePath = string.Empty;
+        PlatformEditorPrimaryCuratedCollection = CollectionPickerItem.CreateNone();
+        PlatformEditorPrimaryArchiveCollection = CollectionPickerItem.CreateNone();
+        PlatformLibraryScope = PlatformLibraryScope.All;
+        PlatformLibraryUniqueExcludeTier = PrimaryCollectionTier.Curated;
         PlatformCollectionsSummary = string.Empty;
         PlatformEditorScanExtensions.Clear();
         SelectedScanExtension = null;
@@ -2306,6 +2554,7 @@ public partial class MainViewModel : ObservableObject
         CollectionEditorEnabled = true;
         CollectionPlatformFolders.Clear();
         CollectionUnmappedFolders.Clear();
+        CollectionPrimaryPlatformRows.Clear();
         CollectionPlatformOptions.Clear();
         CollectionFolderMappingSummary = string.Empty;
         HasCollectionUnmappedFolders = false;
@@ -2323,4 +2572,58 @@ public partial class MainViewModel : ObservableObject
         IsLibraryLoading = false;
         CollectionSummaryText = string.Empty;
     }
+
+    private void RefreshPlatformEditorCollectionOptions()
+    {
+        PlatformEditorCollectionOptions.Clear();
+        PlatformEditorCollectionOptions.Add(CollectionPickerItem.CreateNone());
+        foreach (var collection in RomCollections.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            PlatformEditorCollectionOptions.Add(new CollectionPickerItem
+            {
+                CollectionId = collection.Id,
+                DisplayName = collection.Name
+            });
+        }
+    }
+
+    private void SyncPlatformEditorCollectionSelections()
+    {
+        if (PlatformEditorId == 0)
+        {
+            return;
+        }
+
+        var platform = _platformService.GetPlatform(PlatformEditorId);
+        if (platform is null)
+        {
+            return;
+        }
+
+        PlatformEditorPrimaryCuratedCollection =
+            FindCollectionPickerItem(platform.PrimaryCuratedCollectionId) ?? CollectionPickerItem.CreateNone();
+        PlatformEditorPrimaryArchiveCollection =
+            FindCollectionPickerItem(platform.PrimaryArchiveCollectionId) ?? CollectionPickerItem.CreateNone();
+        NotifyPlatformLibraryScopeState();
+    }
+
+    private CollectionPickerItem? FindCollectionPickerItem(long? collectionId)
+    {
+        if (collectionId is null)
+        {
+            return null;
+        }
+
+        return PlatformEditorCollectionOptions.FirstOrDefault(item => item.CollectionId == collectionId);
+    }
+
+    private long? ResolveUniqueExcludeCollectionId() =>
+        PlatformLibraryUniqueExcludeTier == PrimaryCollectionTier.Curated
+            ? PlatformEditorPrimaryCuratedCollection?.CollectionId
+            : PlatformEditorPrimaryArchiveCollection?.CollectionId;
+
+    private CollectionPickerItem? ResolveUniqueExcludeCollectionPickerItem() =>
+        PlatformLibraryUniqueExcludeTier == PrimaryCollectionTier.Curated
+            ? PlatformEditorPrimaryCuratedCollection
+            : PlatformEditorPrimaryArchiveCollection;
 }

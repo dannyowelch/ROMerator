@@ -1,17 +1,26 @@
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ROMerator.Core.Options;
+using ROMerator.Desktop.Services;
 
 namespace ROMerator.Desktop.ViewModels;
 
 public partial class GlobalOptionsViewModel : ObservableObject
 {
     private readonly GlobalOptionsService _globalOptionsService;
+    private readonly IPlatformPrimaryCollectionsEditorLauncher _platformPrimaryCollectionsEditorLauncher;
+    private readonly Action? _onPrimaryCollectionsUpdated;
     private readonly GlobalOptions _originalOptions;
 
-    public GlobalOptionsViewModel(GlobalOptionsService globalOptionsService)
+    public GlobalOptionsViewModel(
+        GlobalOptionsService globalOptionsService,
+        IPlatformPrimaryCollectionsEditorLauncher platformPrimaryCollectionsEditorLauncher,
+        Action? onPrimaryCollectionsUpdated = null)
     {
         _globalOptionsService = globalOptionsService;
+        _platformPrimaryCollectionsEditorLauncher = platformPrimaryCollectionsEditorLauncher;
+        _onPrimaryCollectionsUpdated = onPrimaryCollectionsUpdated;
         _originalOptions = GlobalOptionsService.Normalize(globalOptionsService.GetOptions());
 
         SkipHashForLargeFiles = _originalOptions.SkipHashForLargeFiles;
@@ -33,7 +42,7 @@ public partial class GlobalOptionsViewModel : ObservableObject
     private bool _skipHashForLargeFiles = true;
 
     [ObservableProperty]
-    private string _largeFileThresholdGb = "5";
+    private string _largeFileThresholdGb = "4";
 
     [ObservableProperty]
     private bool _skipHashForExtensions = true;
@@ -42,7 +51,7 @@ public partial class GlobalOptionsViewModel : ObservableObject
     private string _skipHashExtensionsText = GlobalOptions.DefaultSkipHashExtensions;
 
     [ObservableProperty]
-    private bool _skipHashForArchiveContainers = true;
+    private bool _skipHashForArchiveContainers;
 
     [ObservableProperty]
     private string _scanParallelismText = "0";
@@ -109,6 +118,15 @@ public partial class GlobalOptionsViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ScanParallelismHint));
+    }
+
+    [RelayCommand]
+    private void EditPlatformPrimaryCollections()
+    {
+        if (_platformPrimaryCollectionsEditorLauncher.Launch(Application.Current.MainWindow))
+        {
+            _onPrimaryCollectionsUpdated?.Invoke();
+        }
     }
 
     [RelayCommand]

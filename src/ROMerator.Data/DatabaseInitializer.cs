@@ -5,7 +5,7 @@ namespace ROMerator.Data;
 
 public static class DatabaseInitializer
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     public static void Initialize(string databasePath)
     {

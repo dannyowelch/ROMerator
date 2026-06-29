@@ -4,8 +4,8 @@ CREATE TABLE IF NOT EXISTS platforms (
     id                      INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name                    TEXT NOT NULL,
     slug                    TEXT NOT NULL UNIQUE,
-    curated_master_path     TEXT,
-    archive_master_path     TEXT,
+    primary_curated_collection_id   INTEGER REFERENCES collections(id) ON DELETE SET NULL,
+    primary_archive_collection_id   INTEGER REFERENCES collections(id) ON DELETE SET NULL,
     settings_json           TEXT,
     created_at              TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at              TEXT NOT NULL DEFAULT (datetime('now'))
