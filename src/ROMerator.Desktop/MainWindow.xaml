@@ -310,10 +310,17 @@
                                 </Grid>
 
                                 <DockPanel Grid.Row="1" Margin="0,0,0,8">
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Refresh"
-                                            Style="{StaticResource ActionButton}"
-                                            Command="{Binding RefreshLibraryCommand}" />
+                                    <StackPanel DockPanel.Dock="Right"
+                                                Orientation="Horizontal">
+                                        <Button Content="Compare Collections"
+                                                Style="{StaticResource ActionButton}"
+                                                Margin="0,0,8,0"
+                                                Visibility="{Binding CanShowPlatformLibraryScopeControls, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Command="{Binding OpenCollectionCompareCommand}" />
+                                        <Button Content="Refresh"
+                                                Style="{StaticResource ActionButton}"
+                                                Command="{Binding RefreshLibraryCommand}" />
+                                    </StackPanel>
                                     <TextBox Text="{Binding CollectionSearchText, UpdateSourceTrigger=PropertyChanged}"
                                              Margin="0,0,8,0"
                                              ToolTip="Search title, filename, path, or hash" />

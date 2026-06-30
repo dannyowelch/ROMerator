@@ -36,6 +36,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IFolderPicker _folderPicker;
     private readonly IBulkImportWizardLauncher _bulkImportWizardLauncher;
     private readonly IPlatformPrimaryCollectionsEditorLauncher _platformPrimaryCollectionsEditorLauncher;
+    private readonly IPlatformCollectionCompareLauncher _platformCollectionCompareLauncher;
     private bool _suppressSlugUpdate;
     private bool _suppressFolderUpdate;
     private bool _suppressCollectionPrimaryPlatformUpdate;
@@ -96,7 +97,8 @@ public partial class MainViewModel : ObservableObject
         CollectionStatisticsService statisticsService,
         IFolderPicker folderPicker,
         IBulkImportWizardLauncher bulkImportWizardLauncher,
-        IPlatformPrimaryCollectionsEditorLauncher platformPrimaryCollectionsEditorLauncher)
+        IPlatformPrimaryCollectionsEditorLauncher platformPrimaryCollectionsEditorLauncher,
+        IPlatformCollectionCompareLauncher platformCollectionCompareLauncher)
     {
         _platformService = platformService;
         _collectionService = collectionService;
@@ -111,6 +113,7 @@ public partial class MainViewModel : ObservableObject
         _folderPicker = folderPicker;
         _bulkImportWizardLauncher = bulkImportWizardLauncher;
         _platformPrimaryCollectionsEditorLauncher = platformPrimaryCollectionsEditorLauncher;
+        _platformCollectionCompareLauncher = platformCollectionCompareLauncher;
     }
 
     public ObservableCollection<RomCollectionListItemViewModel> RomCollections { get; } = [];
@@ -429,6 +432,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanShowPlatformLibraryScopeControls));
         NotifyPlatformLibraryScopeState();
         NotifyScanCommandStates();
+        OpenCollectionCompareCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsCollectionEditingChanged(bool value)
@@ -604,6 +608,27 @@ public partial class MainViewModel : ObservableObject
 
         window.Show();
     }
+
+    [RelayCommand(CanExecute = nameof(CanOpenCollectionCompare))]
+    private void OpenCollectionCompare()
+    {
+        if (PlatformEditorId == 0)
+        {
+            return;
+        }
+
+        var defaultLeftCollectionId = PlatformEditorPrimaryCuratedCollection?.CollectionId
+            ?? PlatformEditorPrimaryArchiveCollection?.CollectionId;
+
+        _platformCollectionCompareLauncher.Launch(
+            Application.Current.MainWindow,
+            PlatformEditorId,
+            PlatformEditorName,
+            defaultLeftCollectionId,
+            []);
+    }
+
+    private bool CanOpenCollectionCompare() => IsPlatformEditing && PlatformEditorId != 0;
 
     [RelayCommand]
     private void AddPlatform()
@@ -1426,6 +1451,7 @@ public partial class MainViewModel : ObservableObject
         NotifyPlatformLibraryScopeState();
         RefreshLibrary();
         NotifyScanCommandStates();
+        OpenCollectionCompareCommand.NotifyCanExecuteChanged();
         StatusMessage = $"Editing platform '{platform.Name}'";
         SchedulePlatformCollectionsSummaryLoad(platformId);
     }

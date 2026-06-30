@@ -8,6 +8,8 @@ public sealed class PlatformLibraryEntry
 {
     public long FileId { get; init; }
 
+    public long CollectionId { get; init; }
+
     public long? RomSetId { get; init; }
 
     public required string GameTitle { get; init; }

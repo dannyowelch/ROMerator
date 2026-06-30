@@ -38,11 +38,15 @@ public sealed class PlatformLibraryService
             searchText,
             duplicatesOnly);
 
-    public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibrary(long platformId, bool includeMissing = false) =>
+    public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibrary(
+        long platformId,
+        bool includeMissing = false,
+        bool applyDuplicateDetection = true) =>
         BuildLibrary(
             _gameFileRepository.GetByPlatformId(platformId, includeMissing),
             _romSetRepository.GetByPlatformId(platformId),
-            includeMissing);
+            includeMissing,
+            applyDuplicateDetection);
 
     public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibrary(
         long platformId,
@@ -75,11 +79,13 @@ public sealed class PlatformLibraryService
     public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibraryForCollection(
         long platformId,
         long collectionId,
-        bool includeMissing = false) =>
+        bool includeMissing = false,
+        bool applyDuplicateDetection = true) =>
         BuildLibrary(
             _gameFileRepository.GetByPlatformIdAndCollectionId(platformId, collectionId, includeMissing),
             _romSetRepository.GetByPlatformId(platformId),
-            includeMissing);
+            includeMissing,
+            applyDuplicateDetection);
 
     public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibraryUniqueNotInCollection(
         long platformId,
@@ -102,11 +108,15 @@ public sealed class PlatformLibraryService
             includeMissing);
     }
 
-    public IReadOnlyList<PlatformLibraryEntry> LoadCollectionLibrary(long collectionId, bool includeMissing = false) =>
+    public IReadOnlyList<PlatformLibraryEntry> LoadCollectionLibrary(
+        long collectionId,
+        bool includeMissing = false,
+        bool applyDuplicateDetection = true) =>
         BuildLibrary(
             _gameFileRepository.GetByCollectionId(collectionId, includeMissing),
             _romSetRepository.GetByCollectionId(collectionId),
-            includeMissing);
+            includeMissing,
+            applyDuplicateDetection);
 
     public IReadOnlySet<long> GetPlatformIdsWithLibraryContent(bool includeMissing = false) =>
         _gameFileRepository.GetPlatformIdsWithGameFiles(includeMissing);
@@ -157,7 +167,8 @@ public sealed class PlatformLibraryService
     private IReadOnlyList<PlatformLibraryEntry> BuildLibrary(
         IReadOnlyList<PlatformGameFile> files,
         IReadOnlyList<PlatformRomSet> romSets,
-        bool includeMissing)
+        bool includeMissing,
+        bool applyDuplicateDetection = true)
     {
         var setContext = BuildSetContext(romSets, files);
         var primaryArchiveSha1ByFileId = LoadPrimaryArchiveSha1ByFileId(files);
@@ -167,7 +178,10 @@ public sealed class PlatformLibraryService
             .Select(platformFile => MapToEntry(platformFile, setContext, primaryArchiveSha1ByFileId))
             .ToList();
 
-        DuplicateDetector.ApplyDuplicateFlags(entries);
+        if (applyDuplicateDetection)
+        {
+            DuplicateDetector.ApplyDuplicateFlags(entries);
+        }
 
         return entries;
     }
@@ -281,6 +295,7 @@ public sealed class PlatformLibraryService
         return new PlatformLibraryEntry
         {
             FileId = file.Id,
+            CollectionId = file.CollectionId,
             RomSetId = romSet?.Id,
             GameTitle = gameTitle,
             Filename = filename,

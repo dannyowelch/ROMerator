@@ -55,6 +55,7 @@ public partial class MainWindow : Window
             romSetGroupingService,
             globalOptionsService);
         var libraryService = new PlatformLibraryService(gameFileRepository, romSetRepository);
+        var compareService = new CollectionCompareService(libraryService);
         var romSetManagementService = new RomSetManagementService(romSetRepository, gameFileRepository);
         var statisticsRepository = new StatisticsRepository(connectionFactory);
         var statisticsService = new CollectionStatisticsService(statisticsRepository, libraryService);
@@ -62,6 +63,8 @@ public partial class MainWindow : Window
         platformService.EnsureDefaultPlatformsSeeded();
         var platformPrimaryCollectionsEditorLauncher =
             new PlatformPrimaryCollectionsEditorLauncher(platformService, collectionService);
+        var platformCollectionCompareLauncher =
+            new PlatformCollectionCompareLauncher(compareService, collectionService);
 
         var viewModel = new MainViewModel(
             platformService,
@@ -76,7 +79,8 @@ public partial class MainWindow : Window
             statisticsService,
             folderPicker,
             new BulkImportWizardLauncher(importService, platformService, folderPicker),
-            platformPrimaryCollectionsEditorLauncher);
+            platformPrimaryCollectionsEditorLauncher,
+            platformCollectionCompareLauncher);
         viewModel.SetDatabasePath(databasePath);
         viewModel.LoadRomCollections();
         viewModel.LoadPlatforms();
