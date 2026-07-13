@@ -240,6 +240,9 @@ public partial class MainViewModel : ObservableObject
     private bool _collectionDuplicatesOnly;
 
     [ObservableProperty]
+    private bool _collectionUniqueOnly;
+
+    [ObservableProperty]
     private bool _collectionIncludeMissing;
 
     [ObservableProperty]
@@ -528,7 +531,27 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnCollectionSearchTextChanged(string value) => ApplyLibraryFilters();
 
-    partial void OnCollectionDuplicatesOnlyChanged(bool value) => ApplyLibraryFilters();
+    partial void OnCollectionDuplicatesOnlyChanged(bool value)
+    {
+        if (value && CollectionUniqueOnly)
+        {
+            CollectionUniqueOnly = false;
+            return;
+        }
+
+        ApplyLibraryFilters();
+    }
+
+    partial void OnCollectionUniqueOnlyChanged(bool value)
+    {
+        if (value && CollectionDuplicatesOnly)
+        {
+            CollectionDuplicatesOnly = false;
+            return;
+        }
+
+        ApplyLibraryFilters();
+    }
 
     partial void OnCollectionIncludeMissingChanged(bool value) => RefreshLibrary();
 
@@ -1953,7 +1976,8 @@ public partial class MainViewModel : ObservableObject
             var filtered = _libraryService.FilterLibrary(
                 filterRequest.Cache,
                 filterRequest.SearchText,
-                filterRequest.DuplicatesOnly);
+                filterRequest.DuplicatesOnly,
+                filterRequest.UniqueOnly);
             var summary = _libraryService.Summarize(filtered);
             var viewModels = filtered
                 .Select(entry => CollectionEntryViewModel.FromEntry(entry, filterRequest.ShowPlatformColumn))
@@ -1989,6 +2013,7 @@ public partial class MainViewModel : ObservableObject
             _libraryCache!,
             CollectionSearchText,
             CollectionDuplicatesOnly,
+            CollectionUniqueOnly,
             _libraryShowPlatformColumn);
     }
 
@@ -1996,6 +2021,7 @@ public partial class MainViewModel : ObservableObject
         IReadOnlyList<PlatformLibraryEntry> Cache,
         string SearchText,
         bool DuplicatesOnly,
+        bool UniqueOnly,
         bool ShowPlatformColumn);
 
     private void ClearLibrarySelectionState()

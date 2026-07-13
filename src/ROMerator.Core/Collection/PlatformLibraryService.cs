@@ -22,21 +22,25 @@ public sealed class PlatformLibraryService
         long platformId,
         bool includeMissing = false,
         string? searchText = null,
-        bool duplicatesOnly = false) =>
+        bool duplicatesOnly = false,
+        bool uniqueOnly = false) =>
         FilterLibrary(
             LoadPlatformLibrary(platformId, includeMissing),
             searchText,
-            duplicatesOnly);
+            duplicatesOnly,
+            uniqueOnly);
 
     public IReadOnlyList<PlatformLibraryEntry> GetCollectionLibrary(
         long collectionId,
         bool includeMissing = false,
         string? searchText = null,
-        bool duplicatesOnly = false) =>
+        bool duplicatesOnly = false,
+        bool uniqueOnly = false) =>
         FilterLibrary(
             LoadCollectionLibrary(collectionId, includeMissing),
             searchText,
-            duplicatesOnly);
+            duplicatesOnly,
+            uniqueOnly);
 
     public IReadOnlyList<PlatformLibraryEntry> LoadPlatformLibrary(
         long platformId,
@@ -124,13 +128,18 @@ public sealed class PlatformLibraryService
     public IReadOnlyList<PlatformLibraryEntry> FilterLibrary(
         IReadOnlyList<PlatformLibraryEntry> entries,
         string? searchText = null,
-        bool duplicatesOnly = false)
+        bool duplicatesOnly = false,
+        bool uniqueOnly = false)
     {
         IEnumerable<PlatformLibraryEntry> filtered = entries;
 
         if (duplicatesOnly)
         {
             filtered = filtered.Where(entry => entry.DuplicateKind != DuplicateKind.None);
+        }
+        else if (uniqueOnly)
+        {
+            filtered = filtered.Where(entry => entry.DuplicateKind == DuplicateKind.None);
         }
 
         if (!string.IsNullOrWhiteSpace(searchText))
