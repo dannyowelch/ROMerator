@@ -35,6 +35,9 @@ appsettings.Development.json
 crash.err
 crash.out
 
+## Publish output
+artifacts/
+
 ## OS
 Thumbs.db
 Desktop.ini
